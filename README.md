@@ -408,8 +408,10 @@ See [docs/persona-system.md](docs/persona-system.md) for the full 5-layer prompt
 
 > *At least one of `GEMINI_API_KEY` or `OPENROUTER_API_KEY` is required for chat to work. Gemini is tried first; OpenRouter is the fallback.
 
+## 👤 Author
+
+Built by [Pragnesh Prajapati](https://www.pragneshprajapati.com/), a backend engineer building production voice agents and chatbots.
+
 ## 📄 License
 
-Private — All rights reserved.# ai_bestie
-
-# ai_bestie
+Private — All rights reserved.
