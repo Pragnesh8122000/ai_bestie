@@ -4,6 +4,12 @@
 
 AI Bestie is a full-stack web application where users switch among provisioned AI personas, interact via real-time text or immersive voice chat, and carry context through the conversation via session memory (the last 20 messages).
 
+## 🎬 Demo
+
+[![AI Bestie voice call demo](docs/demo/ai-bestie-demo.jpg)](docs/demo/ai-bestie-demo.mp4)
+
+28-second screen recording of an immersive voice call (click to play, sound on).
+
 ## ✨ Key Features
 
 - **2 Companion Archetypes** — Friend and Mentor — each with unique voice, traits, and behavioral rules
