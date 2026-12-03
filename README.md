@@ -12,7 +12,7 @@ A 28-second screen recording of an immersive voice call with Sam. Turn on sound 
 
 [Play the demo video][demo-video]
 
-[demo-video]: https://cdn.jsdelivr.net/gh/Pragnesh8122000/ai_bestie@PLACEHOLDER/docs/demo/ai-bestie-demo.mp4
+[demo-video]: https://cdn.jsdelivr.net/gh/Pragnesh8122000/ai_bestie@2bee92040977d18460134a6c92247579d62e804b/docs/demo/ai-bestie-demo.mp4
 
 ## ✨ Key Features
 
