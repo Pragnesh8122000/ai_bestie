@@ -274,6 +274,27 @@ function percentile(sorted: number[], p: number): number {
   return sorted[idx];
 }
 
+// The handful of steps a reader of the README cares about, in pipeline order.
+const README_STEPS: Array<[string, string]> = [
+  ['endpointing', 'Silence wait before the turn commits'],
+  ['send_to_first_token', 'Request to first LLM token'],
+  ['token_to_first_chunk', 'First token to first speakable chunk'],
+  ['tts_request', 'TTS request to first audio bytes'],
+  ['transcript_to_first_audio', 'Transcript to first audio'],
+  ['speech_end_to_first_audio', 'Speech end to first audio (what the user feels)'],
+];
+
+/** A Markdown table (n, p50, p95) of the headline voice steps, ready to paste into the README. */
+export function formatMarkdownTable(turns: TurnReport[]): string {
+  const rows = ['| Step | Turns | p50 (ms) | p95 (ms) |', '| --- | ---: | ---: | ---: |'];
+  for (const [key, label] of README_STEPS) {
+    const values = turns.map((t) => t.steps[key]).filter((v): v is number => v !== undefined).sort((a, b) => a - b);
+    if (values.length === 0) continue;
+    rows.push(`| ${label} | ${values.length} | ${percentile(values, 50)} | ${percentile(values, 95)} |`);
+  }
+  return rows.join('\n');
+}
+
 export function formatSummary(turns: TurnReport[]): string {
   const complete = turns.filter((t) => t.steps.reaction !== undefined || t.steps.speech_end_to_first_audio !== undefined);
   const lines = [`${turns.length} turns (${complete.length} with a measured speech-end -> first-audio)`];

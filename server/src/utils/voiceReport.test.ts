@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatSummary, formatTurn, joinTurns, parseLines } from './voiceReport';
+import { formatMarkdownTable, formatSummary, formatTurn, joinTurns, parseLines } from './voiceReport';
 
 const id = 'turn-aaaa-1111';
 const lines = [
@@ -64,5 +64,13 @@ describe('voiceReport', () => {
     // A turn with only a server line still renders (no browser report).
     const serverOnly = joinTurns(parseLines(lines[4]));
     expect(formatTurn(serverOnly[0])).toContain('no browser report');
+  });
+
+  it('renders a README table with p50 and p95 for the headline steps only', () => {
+    const table = formatMarkdownTable(joinTurns(parseLines(lines.join('\n'))));
+    expect(table.split('\n')[0]).toBe('| Step | Turns | p50 (ms) | p95 (ms) |');
+    expect(table).toContain('| Speech end to first audio (what the user feels) | 1 | 5000 | 5000 |');
+    expect(table).toContain('| Silence wait before the turn commits | 1 | 2600 | 2600 |');
+    expect(table).not.toContain('mic');
   });
 });

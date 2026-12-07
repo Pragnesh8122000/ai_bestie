@@ -1,5 +1,7 @@
 # Voice audit: speech-to-text and text-to-speech
 
+> **Historical snapshot.** This audit measured the in-process Kokoro voice, which was removed on 2026-10-02. Production TTS is now the hosted Fish Audio API (see `docs/deployment.md`). The chunking, playback and benchmarking method below still applies.
+
 Snapshot: `main @ dc671a0` plus the working-tree changes described here · 2026-09-26.
 Companion document: `docs/voice-tts-changes.pdf` explains each code change with diagrams.
 
