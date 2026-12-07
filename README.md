@@ -1,8 +1,8 @@
 # AI Bestie
 
-> Your personalized AI companion — switch personas, converse, and learn.
+> A real-time voice chatbot in TypeScript: streamed LLM replies, interruptible speech, provider failover, and per-turn latency tracing.
 
-AI Bestie is a full-stack web application where users switch among provisioned AI personas, interact via real-time text or immersive voice chat, and carry context through the conversation via session memory (the last 20 messages).
+AI Bestie is a full-stack voice and text chatbot with two personas, Friend and Mentor. You talk, it streams a reply token by token, speaks it sentence by sentence, and stops when you cut in. Every voice turn is traced from the end of your speech to the first audio, so latency is measured, not guessed.
 
 ## Demo video
 
@@ -13,6 +13,25 @@ A 28-second screen recording of an immersive voice call with Sam. Turn on sound 
 [Play the demo video][demo-video]
 
 [demo-video]: https://cdn.jsdelivr.net/gh/Pragnesh8122000/ai_bestie@2bee92040977d18460134a6c92247579d62e804b/docs/demo/ai-bestie-demo.mp4
+
+## ⏱ Latency
+
+Each voice turn carries one `turnId` from the browser to the server. The browser records when speech ended, when the transcript landed, when the first LLM token arrived and when the first audio played; the server logs its own STT, LLM and TTS timings under the same id. `voice-report` joins them.
+
+```bash
+npm run voice-report -w server -- --last 50              # per-turn breakdown + summary
+npm run voice-report -w server -- --last 50 --markdown   # p50/p95 table for this README
+```
+
+<!-- Paste the --markdown table here after a measured session of 50+ turns, with the date and the models used. -->
+
+## 🔁 How the voice loop works
+
+1. **Listen.** Browser speech recognition commits a turn after 1.6 s of silence, or 2.4 s when the sentence looks unfinished (it ends on trailing punctuation or a word like "and" or "the"). Brave goes straight to a server transcription fallback.
+2. **Think.** The transcript streams to the LLM over SSE. Voice turns use a fast model list and a hedged request: if no token arrives in time, the next model is raced alongside, and the first token wins.
+3. **Speak.** The reply is cut into speakable chunks as tokens arrive. The first chunk is kept short so audio starts early, and each later chunk is sized to synthesize while the previous one plays.
+4. **Interrupt.** While the persona speaks, a silent listener watches for barge-in. It ignores words that match the persona's own reply (speaker echo) and single unstable words, then cuts playback and the stream.
+5. **Fall back.** Gemini falls back to OpenRouter; Fish Audio falls back to the browser voice, locked per session so one reply never switches voices.
 
 ## ✨ Key Features
 
@@ -84,15 +103,15 @@ ai-bestie/
 │   └── package.json
 │
 ├── server/                    # Express 5 backend
-│   ├── public/avatars/        # 12 SVG avatar images + manifest.json
+│   ├── public/avatars/        # 8 SVG avatar images + manifest.json
 │   ├── src/
 │   │   ├── config/
 │   │   │   ├── index.ts       # Centralized env config
 │   │   │   ├── database.ts    # Mongoose connection + retry
 │   │   │   └── passport.ts   # Local strategy setup
 │   │   ├── data/
-│   │   │   ├── archetypes.ts # 4 archetype configs (traits, voice, ranges)
-│   │   │   └── avatarManifest.ts # 12 avatar entries + helpers
+│   │   │   ├── archetypes.ts # 2 archetype configs (traits, voice, ranges)
+│   │   │   └── avatarManifest.ts # 8 avatar entries + helpers
 │   │   ├── middleware/
 │   │   │   └── auth.ts       # requireAuth, optionalAuth, rate limiters
 │   │   ├── models/
@@ -127,6 +146,8 @@ ai-bestie/
 │   ├── api-reference.md
 │   ├── memory-system.md
 │   ├── persona-system.md
+│   ├── chat-streaming.md
+│   ├── voice-stt-tts-audit.md
 │   └── deployment.md
 │
 ├── package.json               # Monorepo root (workspaces)
@@ -373,6 +394,7 @@ See [docs/persona-system.md](docs/persona-system.md) for the full 5-layer prompt
 | `npm run lint`                         | Lint both workspaces                                                     |
 | `npm run test`                         | Run tests in both workspaces                                             |
 | `npm run seed`                         | Seed database with test data                                             |
+| `npm run voice-report -w server`       | Join browser and server voice timings by turn; `--markdown` for a p50/p95 table |
 | `npm run migrate:auth -w server`       | Idempotently backfill auth providers and create the Google subject index |
 
 ## 📋 Environment Variables

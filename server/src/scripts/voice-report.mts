@@ -6,6 +6,7 @@
  *   npm run voice-report -w server -- --last 20
  *   npm run voice-report -w server -- --file path/to/voice-metrics-2026-10-02.jsonl
  *   npm run voice-report -w server -- --json       # joined turns as JSON
+ *   npm run voice-report -w server -- --markdown   # p50/p95 table for the README
  *
  * Production keeps no file by default: set VOICE_METRICS_DIR, or save the host's
  * stdout to a file and pass --file (non-JSON lines are ignored).
@@ -13,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { formatSummary, formatTurn, joinTurns, parseLines } from '../utils/voiceReport.js';
+import { formatMarkdownTable, formatSummary, formatTurn, joinTurns, parseLines } from '../utils/voiceReport.js';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(`--${name}`);
@@ -43,6 +44,8 @@ if (!file || !fs.existsSync(file)) {
 const turns = joinTurns(parseLines(fs.readFileSync(file, 'utf8')));
 if (flag('json')) {
   console.log(JSON.stringify(turns, null, 2));
+} else if (flag('markdown')) {
+  console.log(formatMarkdownTable(turns));
 } else {
   const last = Number(value('last') ?? 5);
   console.log(`# ${file}\n`);
