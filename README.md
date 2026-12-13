@@ -4,11 +4,15 @@
 
 AI Bestie is a full-stack web application where users switch among provisioned AI personas, interact via real-time text or immersive voice chat, and carry context through the conversation via session memory (the last 20 messages).
 
-## 🎬 Demo
+## Demo video
 
-[![AI Bestie voice call demo](docs/demo/ai-bestie-demo.jpg)](docs/demo/ai-bestie-demo.mp4)
+A 28-second screen recording of an immersive voice call with Sam. Turn on sound to hear the conversation.
 
-28-second screen recording of an immersive voice call (click to play, sound on).
+[![Watch the AI Bestie voice call demo](docs/demo/ai-bestie-demo.jpg)][demo-video]
+
+[Play the demo video][demo-video]
+
+[demo-video]: https://cdn.jsdelivr.net/gh/Pragnesh8122000/ai_bestie@2bee92040977d18460134a6c92247579d62e804b/docs/demo/ai-bestie-demo.mp4
 
 ## ✨ Key Features
 
@@ -395,8 +399,10 @@ See [docs/persona-system.md](docs/persona-system.md) for the full 5-layer prompt
 
 > *At least one of `GEMINI_API_KEY` or `OPENROUTER_API_KEY` is required for chat to work. Gemini is tried first; OpenRouter is the fallback.
 
+## 👤 Author
+
+Built by [Pragnesh Prajapati](https://www.pragneshprajapati.com/), a backend engineer building production voice agents and chatbots.
+
 ## 📄 License
 
-Private — All rights reserved.# ai_bestie
-
-# ai_bestie
+Private — All rights reserved.
