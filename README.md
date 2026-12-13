@@ -23,13 +23,29 @@ npm run voice-report -w server -- --last 50              # per-turn breakdown + 
 npm run voice-report -w server -- --last 50 --markdown   # p50/p95 table for this README
 ```
 
-<!-- Paste the --markdown table here after a measured session of 50+ turns, with the date and the models used. -->
+Measured on 2026-12-13 against the real providers (Gemini Flash-Lite, Fish Audio `s2.1-pro-free`) with `npm run voice-bench -w server`, which runs the production voice path in-process. Numbers are from 12 streamed turns in run 1; run 2 (30 turns) landed within about 100 ms. Full write-up: [audit/LATENCY.md](audit/LATENCY.md).
+
+| Step | p50 (ms) | p95 (ms) |
+| --- | ---: | ---: |
+| Transcript to first LLM token | 496 | 685 |
+| Transcript to first speakable chunk | 551 | 686 |
+| TTS request to first audio bytes (streamed) | 387 | 451 |
+| **Transcript to first audio** | **943** | **1133** |
+| Transcript to first audio, before streamed TTS | 2611 | 3047 |
+
+- **Streaming TTS cut first audio by about 1.6 s.** Fish Audio PCM is piped through the server and played as it arrives, instead of waiting for each chunk to finish.
+- **What the user feels is about 2.6 s.** That is the 1.6 s end-of-speech wait plus about 1 s of pipeline, plus network. The end-of-speech wait is now the biggest lever.
+- **The tail depends on the free tier.** When Gemini rate-limits, voice turns fall back to free OpenRouter models and first audio can take 5 to 20 s.
+
+```bash
+npm run voice-bench -w server   # transcript -> first audio against real providers (uses API quota)
+```
 
 ## 🔁 How the voice loop works
 
-1. **Listen.** Browser speech recognition commits a turn after 1.6 s of silence, or 2.4 s when the sentence looks unfinished (it ends on trailing punctuation or a word like "and" or "the"). Brave goes straight to a server transcription fallback.
+1. **Listen.** Browser speech recognition commits a turn after 1.6 s of silence, or 2.4 s when the sentence looks unfinished (it ends on trailing punctuation or a word like "and" or "the"). It runs in Chrome, Edge and Safari; Brave gets a clear message instead, because its built-in speech recognition always fails with a network error.
 2. **Think.** The transcript streams to the LLM over SSE. Voice turns use a fast model list and a hedged request: if no token arrives in time, the next model is raced alongside, and the first token wins.
-3. **Speak.** The reply is cut into speakable chunks as tokens arrive. The first chunk is kept short so audio starts early, and each later chunk is sized to synthesize while the previous one plays.
+3. **Speak.** The reply is cut into speakable chunks as tokens arrive. The first chunk is kept short so audio starts early. Fish Audio streams raw PCM through the server, and the browser starts playing after a 250 ms buffer instead of waiting for the whole chunk.
 4. **Interrupt.** While the persona speaks, a silent listener watches for barge-in. It ignores words that match the persona's own reply (speaker echo) and single unstable words, then cuts playback and the stream.
 5. **Fall back.** Gemini falls back to OpenRouter; Fish Audio falls back to the browser voice, locked per session so one reply never switches voices.
 
@@ -41,6 +57,8 @@ npm run voice-report -w server -- --last 50 --markdown   # p50/p95 table for thi
 - **Password + Google Sign-In** — Google Identity Services ID tokens are verified server-side, then reuse the same HTTP-only JWT session as password accounts
 - **Voice Conversation** — Immersive orb-first chat with browser speech recognition (Chrome, Edge and Safari). Voice replies use Fish Audio's hosted neural TTS and fall back to browser speech synthesis when needed.
 - **Session Memory** — Last 20 messages kept in the conversation for context
+- **Long-Term Memory (beta, behind the `memory` flag)** — Facts are extracted once a conversation goes quiet, added to the prompt on later turns, and can be listed, edited or wiped by the user
+- **Evals** — Real-LLM eval suites for persona behaviour and memory extraction (`npm run eval -w server`)
 - **5-Layer System Prompts** — Identity → Voice → Rules → Context → Calibration, with Chain-of-Persona self-check
 - **8 Avatar Options** — Placeholder SVG avatars (Friend/Mentor)
 
@@ -326,8 +344,15 @@ POST /api/conversations/:id/messages/stream
 
 ## 🧠 Memory
 
-This phase uses **session memory only** — the last 20 messages are kept in the
-conversation document and passed to the LLM as context. The earlier 3-layer
+By default AI Bestie uses **session memory** — the last 20 messages are kept in the
+conversation document and passed to the LLM as context.
+
+**Long-term memory** is in beta behind the `memory` feature flag
+(`server/src/services/memoryService.ts`). When a conversation has been quiet for
+two minutes, one LLM call extracts lasting facts; the newest 30 are added to the
+system prompt on later turns, and `/api/memories` lets the user list, edit,
+delete or wipe them. Extraction quality is checked with
+`npm run eval -w server -- --suite memory`. The earlier 3-layer
 memory system (episodic summaries + semantic vector search) was removed because
 its extraction worker was never wired up, so retrieval always returned empty.
 
@@ -390,6 +415,8 @@ See [docs/persona-system.md](docs/persona-system.md) for the full 5-layer prompt
 | `npm run test`                         | Run tests in both workspaces                                             |
 | `npm run seed`                         | Seed database with test data                                             |
 | `npm run voice-report -w server`       | Join browser and server voice timings by turn; `--markdown` for a p50/p95 table |
+| `npm run voice-bench -w server`        | Measure transcript → first audio against the real providers (uses API quota) |
+| `npm run eval -w server`               | Run the real-LLM persona and memory eval suites                          |
 | `npm run migrate:auth -w server`       | Idempotently backfill auth providers and create the Google subject index |
 
 ## 📋 Environment Variables
