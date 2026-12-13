@@ -9,6 +9,9 @@ import { logMetric } from '../utils/metricsLog';
 import { formatIst } from '../utils/time';
 import { deriveTitle } from '../utils/conversationTitle';
 import { trackStream } from '../utils/drain';
+import { isFeatureEnabled } from '../features/flags';
+import { recordEvent } from './productEvents';
+import { memoriesFor, memoryPromptBlock, scheduleExtraction } from './memoryService';
 
 export { deriveTitle };
 
@@ -114,7 +117,17 @@ export async function handleChatStream(
     return;
   }
 
-  const systemPrompt = assembleSystemPrompt(persona, voiceMode);
+  let systemPrompt = assembleSystemPrompt(persona, voiceMode);
+
+  // Long-term memory (feature A1): what the persona remembers about this user.
+  const memoryOn = isFeatureEnabled('memory', userId);
+  if (memoryOn) {
+    const facts = await memoriesFor(userId).catch(() => [] as string[]);
+    if (facts.length) {
+      systemPrompt += memoryPromptBlock(facts);
+      recordEvent(userId, 'memory_recalled', { facts: facts.length });
+    }
+  }
 
   let recentMessages: Array<{ role: 'user' | 'assistant'; content: string }>;
   if (isGreeting) {
@@ -260,6 +273,9 @@ export async function handleChatStream(
         },
       );
     }
+
+    // Read this conversation for new memories once it goes quiet.
+    if (memoryOn && !isGreeting) scheduleExtraction(String(conversation._id));
 
     // Send done event
     write(`data: ${JSON.stringify({ type: 'state', state: 'idle' })}\n\n`);

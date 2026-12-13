@@ -18,6 +18,8 @@ export interface IConversation extends Document {
   titleIsCustom: boolean;
   messages: IMessage[];
   messageCount: number;
+  /** How many messages have already been read for memories (feature A1). */
+  memoryExtractedCount: number;
   lastMessagePreview: string;
   isArchived: boolean;
   deletedAt: Date | null;
@@ -90,6 +92,10 @@ const conversationSchema = new Schema<IConversation>(
     messages: [messageSchema],
     // Denormalized so the list endpoint never has to load the messages array.
     messageCount: {
+      type: Number,
+      default: 0,
+    },
+    memoryExtractedCount: {
       type: Number,
       default: 0,
     },

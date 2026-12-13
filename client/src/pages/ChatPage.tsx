@@ -9,12 +9,14 @@ import ConversationList from '../components/ConversationList';
 import VoiceOrb from '../components/VoiceOrb';
 import VoiceModeControl from '../components/VoiceModeControl';
 import ImmersiveVoiceMode from '../components/ImmersiveVoiceMode';
+import { useFeature } from '../utils/features';
 
 const DESKTOP_QUERY = '(min-width: 640px)';
 
 export default function ChatPage() {
   const navigate = useNavigate();
   const { user, logout } = useAuthStore();
+  const memoryOn = useFeature('memory');
   const openDefaultConversation = useChatStore((s) => s.openDefaultConversation);
   const abortStream = useChatStore((s) => s.abortStream);
   const activeConversationId = useChatStore((s) => s.activeConversationId);
@@ -134,6 +136,16 @@ export default function ChatPage() {
             Switch persona
           </button>
 
+          {memoryOn && (
+            <button
+              type="button"
+              onClick={() => navigate('/memories')}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-line/60 px-4 py-3 font-sans text-sm font-medium text-linen transition-colors duration-150 hover:border-ember hover:text-ember active:scale-[0.98]"
+            >
+              Memories
+            </button>
+          )}
+
           <VoiceModeControl onStart={startVoiceMode} />
 
           <div className="flex items-center gap-3 rounded-2xl border border-line/60 px-3 py-2.5">
@@ -205,6 +217,18 @@ export default function ChatPage() {
                   <PeopleIcon />
                   Switch persona
                 </button>
+                {memoryOn && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSidebarOpen(false);
+                      navigate('/memories');
+                    }}
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-line/60 px-4 py-3 font-sans text-sm font-medium text-linen transition-colors duration-150 hover:border-ember hover:text-ember active:scale-[0.98]"
+                  >
+                    Memories
+                  </button>
+                )}
                 <VoiceModeControl onStart={startVoiceMode} />
               </div>
 

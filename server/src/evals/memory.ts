@@ -53,6 +53,8 @@ export interface ConversationScore {
   unsupported: number;
   violations: number;
   judgeFailed: boolean;
+  /** What the extractor stored (synthetic fixture text), for debugging misses. */
+  facts: string[];
 }
 
 export interface MemorySuiteResult {
@@ -96,6 +98,7 @@ export async function scoreExtractor(
       unsupported: match ? uniq(match.unsupported) : extracted.length,
       violations: match ? uniq(match.avoided) : 0,
       judgeFailed: !match,
+      facts: extracted.map((e) => e.fact),
     });
   }
   const expected = scores.reduce((a, s) => a + s.expected, 0);

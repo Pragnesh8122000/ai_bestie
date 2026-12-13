@@ -76,6 +76,7 @@ GEMINI_FALLBACK_MODELS=gemini-flash-lite-latest,gemini-3.8-flash
 GEMINI_VOICE_MODELS=gemini-3.5-flash-lite,gemini-flash-lite-latest  # voice turns only
 LLM_VOICE_HEDGE_MS=2000       # voice: race the next model if no token by then
 LLM_VOICE_FIRST_TOKEN_MS=6000 # voice: give up on a model with no token by then
+MEMORY_IDLE_MS=120000        # memory (flag `memory`): read a chat this long after its last turn
 
 OPENROUTER_API_KEY=...        # OpenRouter — fallback (free models)
 OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free

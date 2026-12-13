@@ -12,6 +12,8 @@ import { Persona } from '../models/Persona';
 import { ensureDefaultPersona } from './personaService';
 import { streamChat } from './llmService';
 import { setMetricSink } from '../utils/metricsLog';
+import { memoriesFor, scheduleExtraction } from './memoryService';
+import { assembleSystemPrompt } from './personaService';
 
 vi.mock('../models/Conversation', async () => {
   const actual =
@@ -39,6 +41,13 @@ vi.mock('../models/Persona', () => ({
     findOne: vi.fn(),
   },
 }));
+
+vi.mock('./memoryService', async () => {
+  const actual = await vi.importActual<typeof import('./memoryService')>('./memoryService');
+  return { ...actual, memoriesFor: vi.fn(async () => []), scheduleExtraction: vi.fn() };
+});
+
+vi.mock('./productEvents', () => ({ recordEvent: vi.fn() }));
 
 vi.mock('./personaService', () => ({
   ensureDefaultPersona: vi.fn(),
@@ -356,6 +365,33 @@ describe('handleChatStream metrics', () => {
     expect(activeStreams()).toBe(0);
     expect(JSON.parse(lines[0])).toMatchObject({ outcome: 'restarting' });
     resetDrainForTests();
+  });
+
+  it('remembers the user only when the memory flag is on (A1)', async () => {
+    vi.mocked(assembleSystemPrompt).mockReturnValue('PERSONA');
+    vi.mocked(memoriesFor).mockResolvedValue(['has a cat named Biscuit']);
+    let prompt = '';
+    vi.mocked(streamChat).mockImplementation(async (opts: any) => {
+      prompt = opts.systemPrompt;
+      opts.onToken('Hi');
+      opts.onEnd('Hi');
+      return 'Hi';
+    });
+
+    await handleChatStream('64b7f0c2a1b2c3d4e5f60718', 'c1', 'hello', fakeRes());
+    expect(prompt).toBe('PERSONA');
+    expect(memoriesFor).not.toHaveBeenCalled();
+    expect(scheduleExtraction).not.toHaveBeenCalled();
+
+    process.env.FEATURES = 'memory';
+    try {
+      await handleChatStream('64b7f0c2a1b2c3d4e5f60718', 'c1', 'hello', fakeRes());
+    } finally {
+      delete process.env.FEATURES;
+    }
+    expect(prompt).toContain('PERSONA');
+    expect(prompt).toContain('- has a cat named Biscuit');
+    expect(scheduleExtraction).toHaveBeenCalledWith('c1');
   });
 
   it('greets first in an empty conversation without storing anything from the user', async () => {

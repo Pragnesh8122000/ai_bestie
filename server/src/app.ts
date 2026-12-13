@@ -13,6 +13,7 @@ import personaRoutes from './routes/personas';
 import conversationRoutes from './routes/conversations';
 import ttsRoutes from './routes/tts';
 import metricsRoutes from './routes/metrics';
+import memoryRoutes from './routes/memories';
 import { apiRateLimiter, optionalAuth } from './middleware/auth';
 import { isDraining } from './utils/drain';
 
@@ -57,13 +58,11 @@ app.use(
 app.use((_req, res, next) => {
   if (!isDraining()) return next();
   res.set('Connection', 'close').set('Retry-After', '2');
-  res
-    .status(503)
-    .json({
-      success: false,
-      message: 'Restarting for an update. Please try again.',
-      code: 'SERVER_RESTARTING',
-    });
+  res.status(503).json({
+    success: false,
+    message: 'Restarting for an update. Please try again.',
+    code: 'SERVER_RESTARTING',
+  });
 });
 app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
@@ -108,6 +107,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/avatars', avatarRoutes);
 app.use('/api/personas', personaRoutes);
 app.use('/api/conversations', conversationRoutes);
+app.use('/api/memories', memoryRoutes);
 
 // 404 handler
 app.use((_req, res) => {

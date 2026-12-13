@@ -39,7 +39,10 @@ const json = (body: unknown, status = 200) => ({
 });
 
 /** Mock every /api call a signed-in chat page makes. */
-export async function mockSignedIn(page: Page): Promise<void> {
+export async function mockSignedIn(
+  page: Page,
+  opts: { features?: Record<string, boolean> } = {},
+): Promise<void> {
   // Only real API paths: Vite serves app modules from /src/api/*.ts too.
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
@@ -57,7 +60,7 @@ export async function mockSignedIn(page: Page): Promise<void> {
                 name: 'Kabir',
                 authProviders: ['password'],
                 activePersonaId: 'p1',
-                features: {},
+                features: opts.features ?? {},
               },
             },
           }),
@@ -73,6 +76,34 @@ export async function mockSignedIn(page: Page): Promise<void> {
           json({ success: true, data: { conversations: [conversation], hasMore: false } }),
         );
       }
+      if (p === '/memories')
+        return route.fulfill(
+          json({
+            success: true,
+            data: {
+              memories: [
+                {
+                  id: 'm1',
+                  fact: 'has a cat named Biscuit',
+                  createdAt: '2026-12-14',
+                  updatedAt: '2026-12-14',
+                },
+                {
+                  id: 'm2',
+                  fact: 'best friend Arjun is getting married on Jan 10 2027 and the user is best man, speech still unwritten',
+                  createdAt: '2026-12-14',
+                  updatedAt: '2026-12-14',
+                },
+                {
+                  id: 'm3',
+                  fact: 'x'.repeat(120),
+                  createdAt: '2026-12-14',
+                  updatedAt: '2026-12-14',
+                },
+              ],
+            },
+          }),
+        );
       if (p === '/personas')
         return route.fulfill(json({ success: true, data: { personas: [persona] } }));
       if (p === '/avatars') return route.fulfill(json({ success: true, data: { avatars: [] } }));

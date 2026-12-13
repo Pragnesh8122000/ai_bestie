@@ -139,12 +139,13 @@ export const config = {
     // id (verified against GET https://openrouter.ai/api/v1/models as of
     // 2026-09). Operators can override/extend via OPENROUTER_MODEL and
     // OPENROUTER_FALLBACK_MODELS as the free catalog changes.
-    // Fastest first (probed 2026-11-24: nemotron-3-ultra ~0.9s, ernie/particle
-    // ~1.2s). qwen3.8-27b:free no longer exists (paid only).
+    // Fastest first (probed 2026-11-24: nemotron-3-ultra ~0.9s). ernie-5.5 and
+    // particle-1 left the free catalog by 2026-12-13 (404); the gemma and
+    // nemotron-lightning ids below were present in GET /models that day.
     openrouterModel: process.env.OPENROUTER_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b:free',
     openrouterFallbackModels: modelList(
       process.env.OPENROUTER_FALLBACK_MODELS,
-      'baidu/ernie-5.5-flash-preview:free,particle-ai/particle-1:free,google/gemma-4-31b-it:free',
+      'google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-lightning:free',
     ),
     openrouterApiKey: process.env.OPENROUTER_API_KEY || '',
     openrouterBaseUrl: baseUrl(process.env.OPENROUTER_BASE_URL, 'https://openrouter.ai/api/v1'),

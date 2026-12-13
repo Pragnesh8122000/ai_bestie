@@ -6,9 +6,12 @@ import RegisterPage from './pages/RegisterPage';
 import ChatPage from './pages/ChatPage';
 import GuestChatPage from './pages/GuestChatPage';
 import SwitchPersonaPage from './pages/SwitchPersonaPage';
+import MemoriesPage from './pages/MemoriesPage';
+import { useFeature } from './utils/features';
 
 function App() {
   const { initialize, isAuthenticated, isGuest, isLoading } = useAuthStore();
+  const memoryOn = useFeature('memory');
 
   useEffect(() => {
     initialize();
@@ -43,6 +46,10 @@ function App() {
         <Route
           path="/switch-persona"
           element={isAuthenticated ? <SwitchPersonaPage /> : <Navigate to="/login" replace />}
+        />
+        <Route
+          path="/memories"
+          element={isAuthenticated && memoryOn ? <MemoriesPage /> : <Navigate to="/" replace />}
         />
         <Route
           path="/create-persona"
