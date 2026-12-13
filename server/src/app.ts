@@ -11,7 +11,6 @@ import avatarRoutes from './routes/avatars';
 import personaRoutes from './routes/personas';
 import conversationRoutes from './routes/conversations';
 import ttsRoutes from './routes/tts';
-import transcriptionRoutes from './routes/transcriptions';
 import metricsRoutes from './routes/metrics';
 import { apiRateLimiter } from './middleware/auth';
 
@@ -70,7 +69,6 @@ app.get('/api/health', (_req, res) => {
 // is several sentences in quick succession and would blow the 10/10s global
 // ceiling. Only ttsRateLimiter (mounted inside the router) applies.
 app.use('/api/tts', ttsRoutes);
-app.use('/api/transcriptions', transcriptionRoutes);
 app.use('/api/metrics', metricsRoutes);
 
 // Generic limiter for /api routes. Generation is explicitly skipped and has

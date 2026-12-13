@@ -75,6 +75,37 @@ function noteStatus(status: number): void {
  * keeps its existing retry/fallback behaviour.
  */
 export async function fishSynthesize(text: string, signal: AbortSignal): Promise<Buffer> {
+  const res = await fishRequest(text, signal);
+  const audio = Buffer.from(await res.arrayBuffer());
+  if (!audio.length) throw new FishAudioError(res.status);
+  return audio;
+}
+
+/** Sample rate of streamed replies (`fishStream`): 16-bit mono little-endian PCM. */
+export const STREAM_SAMPLE_RATE = 24_000;
+
+/**
+ * Like `fishSynthesize`, but resolves as soon as Fish Audio answers and hands
+ * back its body as raw PCM (16-bit LE mono, STREAM_SAMPLE_RATE): Fish streams
+ * audio as it generates it, so the first samples arrive ~0.5s after the
+ * request instead of after the whole chunk is synthesized (1.5-5s, measured
+ * 2026-12). Raw PCM, not mp3, so the client can play any byte boundary
+ * without a decoder (decodeAudioData needs a whole file).
+ */
+export async function fishStream(
+  text: string,
+  signal: AbortSignal,
+): Promise<ReadableStream<Uint8Array>> {
+  const res = await fishRequest(text, signal, { format: 'pcm', sample_rate: STREAM_SAMPLE_RATE });
+  if (!res.body) throw new FishAudioError(res.status);
+  return res.body;
+}
+
+async function fishRequest(
+  text: string,
+  signal: AbortSignal,
+  formatOverride?: { format: 'pcm'; sample_rate: number },
+): Promise<Response> {
   const err = fishConfigError();
   if (err) throw new AppError(err, 503);
   const { apiKey, model, voiceId, speed, latency, format, baseUrl } = config.tts.fish;
@@ -90,6 +121,7 @@ export async function fishSynthesize(text: string, signal: AbortSignal): Promise
       text,
       reference_id: voiceId,
       format,
+      ...formatOverride,
       ...(speed !== undefined ? { prosody: { speed } } : {}),
       ...(latency ? { latency } : {}),
     }),
@@ -102,7 +134,5 @@ export async function fishSynthesize(text: string, signal: AbortSignal): Promise
     throw new FishAudioError(res.status);
   }
   lastConfigError = null;
-  const audio = Buffer.from(await res.arrayBuffer());
-  if (!audio.length) throw new FishAudioError(res.status);
-  return audio;
+  return res;
 }

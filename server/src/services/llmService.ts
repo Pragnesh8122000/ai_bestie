@@ -109,7 +109,7 @@ function buildProviders(voice = false): Provider[] {
   if (config.llm.geminiApiKey) {
     providers.push({
       name: 'gemini',
-      url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+      url: `${config.llm.geminiBaseUrl}/chat/completions`,
       apiKey: config.llm.geminiApiKey,
       models: uniqueModels(
         voice
@@ -123,7 +123,7 @@ function buildProviders(voice = false): Provider[] {
   if (config.llm.openrouterApiKey) {
     providers.push({
       name: 'openrouter',
-      url: 'https://openrouter.ai/api/v1/chat/completions',
+      url: `${config.llm.openrouterBaseUrl}/chat/completions`,
       apiKey: config.llm.openrouterApiKey,
       models: uniqueModels([config.llm.openrouterModel, ...config.llm.openrouterFallbackModels]),
       // OpenRouter requests attribution headers for free-model routing/ranking.

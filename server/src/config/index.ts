@@ -5,8 +5,18 @@ import path from 'path';
 // whether you paste it into `/.env` or `/server/.env`. Dotenv keeps the first
 // value it sees, so the documented root file is authoritative.
 const rootDir = path.resolve(__dirname, '../../..');
-dotenv.config({ path: path.resolve(rootDir, '.env') });
-dotenv.config({ path: path.resolve(rootDir, 'server/.env') });
+// Load-test mode (server/src/loadtest/entry.ts) never reads the developer's
+// .env files: they hold real provider keys, and dotenv would silently fill in
+// any variable the load-test environment forgot to set.
+if (process.env.LOAD_TEST !== '1') {
+  dotenv.config({ path: path.resolve(rootDir, '.env') });
+  dotenv.config({ path: path.resolve(rootDir, 'server/.env') });
+}
+
+// Provider base URLs: overridable so the load test can point the real HTTP
+// code at local mocks. The defaults are the production endpoints.
+const baseUrl = (value: string | undefined, fallback: string): string =>
+  (value?.trim() || fallback).replace(/\/+$/, '');
 
 const DEV_PLACEHOLDERS = new Set([
   'dev-secret-change-in-production',
@@ -55,6 +65,10 @@ const fishLatency = (value: string | undefined): (typeof FISH_LATENCIES)[number]
 function validateProductionEnv(): void {
   if (config.nodeEnv !== 'production') return;
 
+  if (process.env.LOAD_TEST === '1') {
+    throw new Error('LOAD_TEST=1 (mock providers) must never run with NODE_ENV=production.');
+  }
+
   const required: Array<[string, string | undefined]> = [
     ['JWT_SECRET', process.env.JWT_SECRET],
     ['CLIENT_URL', process.env.CLIENT_URL],
@@ -92,11 +106,17 @@ export const config = {
     // These stable identifiers are current as of 2026-09. Keep the order
     // configurable because free-tier capacity differs by account and region.
     geminiApiKey: process.env.GEMINI_API_KEY || '',
-    // Text-chat models.
-    geminiModel: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+    geminiBaseUrl: baseUrl(
+      process.env.GEMINI_BASE_URL,
+      'https://generativelanguage.googleapis.com/v1beta/openai',
+    ),
+    // Text-chat models, lowest latency first. Measured 2026-11-24 on the free
+    // tier (time to first token): Flash-Lite ~1s, gemini-3.8-flash 503s or
+    // 10s+, gemini-3.5-flash 8-26s. The heavier model is only a last resort.
+    geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     geminiFallbackModels: modelList(
       process.env.GEMINI_FALLBACK_MODELS,
-      'gemini-3.7-flash,gemini-3.5-flash-lite',
+      'gemini-flash-lite-latest,gemini-3.8-flash',
     ),
     // Voice turns use their own Gemini list: on the free tier Flash-Lite
     // usually answers in <1s where Flash often queues for 10s+ (measured
@@ -115,19 +135,15 @@ export const config = {
     // id (verified against GET https://openrouter.ai/api/v1/models as of
     // 2026-09). Operators can override/extend via OPENROUTER_MODEL and
     // OPENROUTER_FALLBACK_MODELS as the free catalog changes.
-    openrouterModel: process.env.OPENROUTER_MODEL || 'google/gemma-4-31b-it:free',
+    // Fastest first (probed 2026-11-24: nemotron-3-ultra ~0.9s, ernie/particle
+    // ~1.2s). qwen3.8-27b:free no longer exists (paid only).
+    openrouterModel: process.env.OPENROUTER_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b:free',
     openrouterFallbackModels: modelList(
       process.env.OPENROUTER_FALLBACK_MODELS,
-      'qwen/qwen3.8-27b:free,nvidia/nemotron-3-ultra-550b-a55b:free',
+      'baidu/ernie-5.5-flash-preview:free,particle-ai/particle-1:free,google/gemma-4-31b-it:free',
     ),
     openrouterApiKey: process.env.OPENROUTER_API_KEY || '',
-    // Optional: OpenAI Whisper API for speech-to-text (browser Web Speech API is the free default)
-    openaiApiKey: process.env.OPENAI_API_KEY || '',
-  },
-  transcription: {
-    model: process.env.OPENAI_TRANSCRIPTION_MODEL || 'whisper-1',
-    maxBytes: Number(process.env.TRANSCRIPTION_MAX_BYTES || 2 * 1024 * 1024),
-    maxDurationMs: Number(process.env.TRANSCRIPTION_MAX_DURATION_MS || 30_000),
+    openrouterBaseUrl: baseUrl(process.env.OPENROUTER_BASE_URL, 'https://openrouter.ai/api/v1'),
   },
   // Voice-performance metrics (see utils/metricsLog.ts). Always one JSON line
   // per event on stdout; additionally appended to a daily JSONL file when a
@@ -176,6 +192,11 @@ export const config = {
     // Answer 503 (and abort the upstream call) if one chunk takes longer than
     // this. The client gives up at 35s overall.
     inferenceTimeoutMs: Math.max(1000, Number(process.env.TTS_INFERENCE_TIMEOUT_MS) || 20_000),
+    // Stream raw PCM to clients that ask for it (`stream: true`) so playback
+    // starts on Fish Audio's first bytes, not after the whole chunk.
+    // TTS_STREAM=false is the kill switch: every client gets the buffered
+    // mp3 path again.
+    stream: process.env.TTS_STREAM !== 'false',
   },
 } as const;
 

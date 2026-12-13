@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { authApi, AuthUser, RegisterInput, LoginInput } from '../api/auth';
+import { trackEvent } from '../utils/productEvents';
 
 interface AuthState {
   user: AuthUser | null;
@@ -33,6 +34,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       set({ isLoading: true });
       const response = await authApi.getMe();
+      trackEvent('session_start');
       set({
         user: response.data.data.user,
         isAuthenticated: true,
@@ -47,6 +49,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       set({ isLoading: true, error: null });
       const response = await authApi.register(data);
+      trackEvent('session_start');
       set({
         user: response.data.data.user,
         isAuthenticated: true,
@@ -64,6 +67,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       set({ isLoading: true, error: null });
       const response = await authApi.login(data);
+      trackEvent('session_start');
       set({
         user: response.data.data.user,
         isAuthenticated: true,
@@ -81,6 +85,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       set({ isLoading: true, error: null });
       const response = await authApi.googleLogin({ credential });
+      trackEvent('session_start');
       set({
         user: response.data.data.user,
         isAuthenticated: true,

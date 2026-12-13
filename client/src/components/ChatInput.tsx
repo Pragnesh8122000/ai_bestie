@@ -82,7 +82,7 @@ export default function ChatInput() {
       // and Edge use the same backend and work fine; Safari uses its own.
       if (code === 'network') {
         setMicError(
-          'This browser blocks voice typing. Use Voice chat for the server transcription fallback, try Chrome/Edge/Safari, or type instead.',
+          'This browser blocks voice typing. Try Chrome, Edge or Safari, or type instead.',
         );
       } else if (code === 'not-allowed' || code === 'service-not-allowed') {
         setMicError('Mic access is blocked. Allow microphone access for this site and try again.');

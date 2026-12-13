@@ -6,8 +6,10 @@ import { speakableText } from './ttsText';
 import {
   fishConfigError,
   fishContentType,
+  fishStream,
   fishSynthesize,
   fishUpstreamError,
+  STREAM_SAMPLE_RATE,
 } from './fishAudioTts';
 
 /**
@@ -200,6 +202,146 @@ export async function synthesize(
     throw e;
   } finally {
     signal.removeEventListener('abort', abortUpstream);
+  }
+}
+
+/** Content-Type of a streamed reply: raw 16-bit LE mono PCM at this rate. */
+export const STREAM_CONTENT_TYPE = `audio/pcm;rate=${STREAM_SAMPLE_RATE}`;
+
+export interface AudioSink {
+  /** Fish Audio accepted the request; audio follows. Called at most once. */
+  start(contentType: string): void;
+  write(chunk: Uint8Array): void;
+}
+
+/**
+ * Streaming variant of `synthesize`: forwards Fish Audio's PCM to `sink` as it
+ * arrives. Resolves when the audio is complete. Same queue slot, timeout and
+ * error contract as `synthesize`, with one addition: a failure after
+ * `sink.start` can't become a 503 any more, so the caller ends the response
+ * and the client plays what it got.
+ */
+export async function synthesizeStream(
+  text: string,
+  signal: AbortSignal,
+  sink: AudioSink,
+  ctx: TtsLogContext = {},
+): Promise<void> {
+  await initTts();
+  if (!isAvailable()) throw new AppError(configError ?? 'TTS unavailable', 503);
+
+  const trimmed = speakableText(text);
+  if (!text.trim()) throw new AppError('Nothing to synthesize', 400);
+  const base = {
+    evt: 'tts.synth',
+    ...ctx,
+    stream: true,
+    model: config.tts.fish.model,
+    voice: config.tts.fish.voiceId,
+    textLen: text.length,
+  };
+
+  if (!trimmed) {
+    sink.start(STREAM_CONTENT_TYPE);
+    sink.write(SILENCE_WAV.subarray(44));
+    return;
+  }
+
+  const upstream = new AbortController();
+  const abortUpstream = () => upstream.abort();
+  signal.addEventListener('abort', abortUpstream, { once: true });
+
+  const requestedAt = Date.now();
+  let queueWaitMs = 0;
+  let startedAt = 0;
+  let firstByteMs: number | null = null;
+  let bytes = 0;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      queue
+        .run(
+          async () => {
+            if (signal.aborted) throw new AppError('TTS cancelled', 499);
+            const body = await fishStream(trimmed, upstream.signal);
+            const reader = body.getReader();
+            // Cancel the read itself on abort (client gone / timeout), not
+            // only the fetch, so a stalled body can't hold the queue slot.
+            const cancelRead = () => void reader.cancel().catch(() => undefined);
+            upstream.signal.addEventListener('abort', cancelRead, { once: true });
+            try {
+              for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                if (signal.aborted) throw new AppError('TTS cancelled', 499);
+                if (!value?.length) continue;
+                if (firstByteMs === null) {
+                  firstByteMs = Date.now() - startedAt;
+                  sink.start(STREAM_CONTENT_TYPE);
+                }
+                bytes += value.length;
+                sink.write(value);
+              }
+            } finally {
+              upstream.signal.removeEventListener('abort', cancelRead);
+              reader.cancel().catch(() => undefined);
+            }
+            if (signal.aborted) throw new AppError('TTS cancelled', 499);
+            if (upstream.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            if (!bytes) throw new FishAudioEmptyError();
+          },
+          {
+            signal,
+            onStart: (waitMs) => {
+              queueWaitMs = waitMs;
+              startedAt = Date.now();
+              timer = setTimeout(() => {
+                reject(new TtsTimeoutError());
+                abortUpstream();
+              }, config.tts.inferenceTimeoutMs);
+            },
+          },
+        )
+        .then(() => resolve(), reject)
+        .finally(() => clearTimeout(timer));
+    });
+
+    const inferMs = Date.now() - startedAt;
+    counters.ok++;
+    lastInferMs = inferMs;
+    logTts({ ...base, outcome: 'ok', queueWaitMs, firstByteMs, inferMs, bytes });
+  } catch (e) {
+    const name = (e as Error).name;
+    const cancelled =
+      name === 'TtsCancelledError' ||
+      (e instanceof AppError && e.statusCode === 499) ||
+      (signal.aborted && name === 'AbortError');
+    if (cancelled) counters.cancelled++;
+    else if (name === 'TtsBusyError') counters.busy++;
+    else if (name === 'TtsTimeoutError' || name === 'TtsQueueTimeoutError') counters.timeouts++;
+    else counters.failures++;
+    logTts({
+      ...base,
+      outcome: cancelled ? 'cancelled' : 'error',
+      errorCategory: cancelled ? 'cancelled' : name,
+      queueWaitMs: startedAt ? queueWaitMs : Date.now() - requestedAt,
+      inferMs: startedAt ? Date.now() - startedAt : 0,
+      firstByteMs,
+      bytes,
+      ...(e instanceof Error && 'status' in e
+        ? { upstreamStatus: (e as { status: number }).status }
+        : {}),
+    });
+    throw e;
+  } finally {
+    signal.removeEventListener('abort', abortUpstream);
+  }
+}
+
+class FishAudioEmptyError extends Error {
+  constructor() {
+    super('Fish Audio returned no audio');
+    this.name = 'FishAudioEmptyError';
   }
 }
 

@@ -39,8 +39,7 @@
 The baseline is a free-tier deployment: no Redis, no background workers, no
 paid chat-generation API, and no vector search. The backend is a single,
 small Express process (no in-process models), so it fits a 512 MB Render
-instance. Fish Audio (voice replies) and the optional server transcription are
-the metered external paths.
+instance. Fish Audio (voice replies) is the only metered external path.
 
 ## Prerequisites
 
@@ -55,18 +54,6 @@ the metered external paths.
 | Google AI Studio         | Gemini Flash API (primary chat)     | Free tier; quotas vary by project/model   |
 | OpenRouter               | Free chat models (fallback)         | Free models with per-model RPM/daily caps |
 | Fish Audio               | Voice replies (TTS)                 | `s2.1-pro-free` model; usage may be billed |
-
-**Optional paid service:** OpenAI Whisper is used only when immersive voice
-cannot use browser recognition (notably Brave). Leave `OPENAI_API_KEY` unset to
-disable that fallback. Audio is authenticated, held in memory, capped at 30
-seconds / 2 MiB, sent directly to OpenAI for transcription, and never logged or
-persisted by AI Bestie. Usage is billed to the configured OpenAI project.
-
-**Upgrade note:** the client now records fallback turns for up to 29.5 seconds.
-Any deployment that set `TRANSCRIPTION_MAX_DURATION_MS=12000` must raise it to
-`30000` or remove it (30000 is the default). Until it does, fallback turns
-longer than 12 seconds are rejected with 413; voice mode stays open and shows
-the error, but the user has to repeat themselves.
 
 **Not used:** Anthropic Claude, OpenAI chat generation, Voyage embeddings,
 Atlas Vector Search (needs M10+), or Redis/BullMQ workers.
@@ -84,18 +71,12 @@ GOOGLE_CLIENT_ID=1234567890-example.apps.googleusercontent.com
 
 # LLM APIs (free tiers)
 GEMINI_API_KEY=...            # Google AI Studio — primary chat provider
-GEMINI_MODEL=gemini-3.8-flash
-GEMINI_FALLBACK_MODELS=gemini-3.7-flash,gemini-3.5-flash-lite
+GEMINI_MODEL=gemini-3.5-flash-lite    # lowest-latency first (~1s TTFT on free tier)
+GEMINI_FALLBACK_MODELS=gemini-flash-lite-latest,gemini-3.8-flash
 GEMINI_VOICE_MODELS=gemini-3.5-flash-lite,gemini-flash-lite-latest  # voice turns only
 LLM_VOICE_HEDGE_MS=2000       # voice: race the next model if no token by then
 OPENROUTER_API_KEY=...        # OpenRouter — fallback (free models)
-OPENROUTER_MODEL=google/gemma-4-31b-it:free
-
-# Optional Brave/unsupported-browser transcription fallback
-OPENAI_API_KEY=...
-OPENAI_TRANSCRIPTION_MODEL=whisper-1
-TRANSCRIPTION_MAX_DURATION_MS=30000
-TRANSCRIPTION_MAX_BYTES=2097152
+OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free
 
 # TTS — Fish Audio voice replies (falls back to the browser voice without a key)
 TTS_ENABLED=true
@@ -110,6 +91,7 @@ FISH_VOICE_ID=711cf3ed00ab441a8f54a45058047b7a  # id from fish.audio/m/<id>
 # TTS_MAX_QUEUE=8
 # TTS_QUEUE_TIMEOUT_MS=10000
 # TTS_INFERENCE_TIMEOUT_MS=20000
+# TTS_STREAM=true      # false = kill switch: buffered mp3 for every client
 
 # Voice-performance metrics (JSONL; timings/sizes/outcomes only, no content).
 # Always on stdout; set a directory to also write voice-metrics-YYYY-MM-DD.jsonl.
@@ -191,8 +173,6 @@ services:
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
-      - key: OPENAI_API_KEY
-        sync: false
       - key: TTS_ENABLED
         value: 'true'
       - key: FISH_API_KEY
@@ -238,6 +218,14 @@ Voice replies are synthesized by the hosted Fish Audio API
    `FISH_TTS_MODEL` (`s2.1-pro-free`), `FISH_TTS_SPEED` (0.5–2.0),
    `FISH_TTS_LATENCY` (`low`/`balanced`/`normal`) and `FISH_TTS_FORMAT`
    (`mp3`, `wav` or `opus`) are optional. Restart after changing any of them.
+   **Streaming:** browsers with Web Audio ask for `stream: true` and get raw
+   24 kHz PCM (`Content-Type: audio/pcm;rate=24000`) forwarded as Fish Audio
+   generates it, so a reply starts playing ~0.4s after the request instead of
+   after the whole chunk (1.5-3s). `FISH_TTS_FORMAT` then applies only to
+   the buffered path. `TTS_STREAM=false` switches every client back to
+   buffered audio with no client deploy. The `/api` proxy must not buffer or
+   compress responses (Vercel rewrites and Render don't; chat SSE relies on
+   the same).
 3. **Load limits**: `TTS_CONCURRENCY` (4) requests run at once;
    `TTS_MAX_QUEUE` (8) may wait — beyond that `/api/tts` answers 503 with
    `Retry-After: 1`. Waiting longer than `TTS_QUEUE_TIMEOUT_MS` (10s) or
@@ -302,6 +290,21 @@ In production, Vercel's rewrite rule handles the proxy. In development, Vite's p
 
 Set `VITE_GOOGLE_CLIENT_ID` in Vercel for Production (and Preview only when its
 origin is registered in Google Cloud). Changing it requires a new client build.
+
+### Feature flags (server env, no client rebuild)
+
+Phase-2 features (`server/src/features/flags.ts`) are off unless enabled:
+`FEATURES=memory,recap` (everyone), `FEATURE_PERCENT_MEMORY=20` (stable 20%
+cohort), `FEATURE_USERS_MEMORY=<userId>,...` (dogfood). `FEATURES_OFF=memory`
+turns one off for everyone and wins over the rest. Flags are computed per
+request and sent to the client in `user.features`; restart the API after
+changing them.
+
+Optional, also build-time: `VITE_STT_SILENCE_MS` (default 1600) and
+`VITE_STT_SILENCE_UNFINISHED_MS` (default 2400) set how long a pause ends a
+voice turn. Real browser logs show every turn waiting out the full window, so
+it is a fixed floor on voice latency; a shorter one answers sooner but cuts
+off more thinking pauses. Try it on a Preview build before Production.
 
 ## MongoDB Atlas Setup
 
@@ -487,8 +490,7 @@ jobs:
 
 ## Cost Estimates
 
-The baseline chat deployment is designed to run at **$0**. Enabling the
-optional OpenAI transcription fallback adds metered usage.
+The baseline chat deployment is designed to run at **$0**.
 
 | Service                                 | Monthly Cost                    |
 | --------------------------------------- | ------------------------------- |
@@ -497,7 +499,7 @@ optional OpenAI transcription fallback adds metered usage.
 | MongoDB (local or Atlas M0)             | Free                            |
 | Render (free web service)               | Free (spins down on idle)       |
 | Vercel (free tier)                      | Free                            |
-| **Baseline total (without OpenAI STT)** | **$0/month**                    |
+| **Baseline total**                      | **$0/month**                    |
 
 ### Caveats where "free" can silently become paid
 

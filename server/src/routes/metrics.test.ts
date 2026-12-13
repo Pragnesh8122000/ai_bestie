@@ -1,6 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
+vi.mock('../services/productEvents', () => ({ recordEvent: vi.fn() }));
+
 import app from '../app';
+import { recordEvent } from '../services/productEvents';
 import { generateToken } from '../utils/jwt';
 import { setMetricSink } from '../utils/metricsLog';
 
@@ -48,8 +51,50 @@ describe('POST /api/metrics/voice', () => {
 
     await post({ ...report, stages: { 'hello i am a transcript': 5 } }).expect(400);
     await post({ ...report, meta: { note: 'what the user said' } }).expect(400);
-    await post({ ...report, chunks: [{ seq: 1, chars: 3, status: 'ok', text: 'hi' }].map((c) => ({ ...c, status: 'said hi' })) }).expect(400);
+    await post({
+      ...report,
+      chunks: [{ seq: 1, chars: 3, status: 'ok', text: 'hi' }].map((c) => ({
+        ...c,
+        status: 'said hi',
+      })),
+    }).expect(400);
     await post({ ...report, turnId: 'has spaces and <script>' }).expect(400);
     expect(lines).toHaveLength(0);
+  });
+});
+
+describe('POST /api/metrics/events', () => {
+  afterEach(() => vi.mocked(recordEvent).mockClear());
+
+  it('requires an authenticated session', async () => {
+    await request(app).post('/api/metrics/events').send({ type: 'session_start' }).expect(401);
+    expect(recordEvent).not.toHaveBeenCalled();
+  });
+
+  it('records a client event with numeric props for the signed-in user', async () => {
+    await request(app)
+      .post('/api/metrics/events')
+      .set('Cookie', `token=${token}`)
+      .send({ type: 'call_end', props: { durationMs: 61_000, turns: 4 } })
+      .expect(204);
+    expect(recordEvent).toHaveBeenCalledWith('metrics-route-user', 'call_end', {
+      durationMs: 61_000,
+      turns: 4,
+    });
+  });
+
+  it('rejects server-only event types and any text in props', async () => {
+    for (const body of [
+      { type: 'memory_recalled' },
+      { type: 'call_end', props: { note: 'I told her about my divorce' } },
+      { type: 'call_end', props: { 'bad key': 1 } },
+    ]) {
+      const res = await request(app)
+        .post('/api/metrics/events')
+        .set('Cookie', `token=${token}`)
+        .send(body);
+      expect(res.status).toBeGreaterThanOrEqual(400);
+    }
+    expect(recordEvent).not.toHaveBeenCalled();
   });
 });

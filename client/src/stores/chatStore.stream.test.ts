@@ -379,7 +379,6 @@ describe('sendMessage voice replies', () => {
         captureStartedAt: now - 800,
         speechEndedAt: now - 600,
         transcriptReadyAt: now - 200,
-        usedServerFallback: false,
       },
     });
 

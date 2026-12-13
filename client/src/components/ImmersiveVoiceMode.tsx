@@ -6,7 +6,7 @@ import { beginSpeech, setTtsLevelListener, speakChunk, stopSpeaking } from '../u
 import { SpeechChunker } from '../utils/speechChunker';
 import { startVoiceTurn, type VoiceTurnSession, type VoiceTurnTiming } from '../utils/voiceCapture';
 import { createBargeInDetector } from '../utils/bargeIn';
-import { TranscriptionRequestError } from '../api/transcription';
+import { MIN_CALL_MS, trackEvent } from '../utils/productEvents';
 import MessageContent from './MessageContent';
 import VoiceOrb from './VoiceOrb';
 
@@ -46,6 +46,15 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
   const endProbeRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(true);
   const backRef = useRef<HTMLButtonElement>(null);
+
+  // One content-free `call_end` per real call, with its length.
+  useEffect(() => {
+    const startedAt = Date.now();
+    return () => {
+      const durationMs = Date.now() - startedAt;
+      if (durationMs >= MIN_CALL_MS) trackEvent('call_end', { durationMs });
+    };
+  }, []);
 
   const persona = personas.find((item) => item.id === activeConversation?.personaId);
   const orbState = isListening ? 'listening' : muted ? 'idle' : avatarState;
@@ -201,7 +210,7 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
           setMicLevel,
           undefined,
           isBargeIn ? (text) => bargeIn.hear(text) : undefined,
-          !isBargeIn,
+          isBargeIn,
           (timing) => {
             voiceTiming = timing;
           },
@@ -223,7 +232,7 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
           };
         }
         session.promise
-          .then(async ({ transcript, usedServerFallback }) => {
+          .then(async ({ transcript }) => {
             bargeIn.cancel();
             if (!mountedRef.current || sessionRef.current !== session) return;
             const rejected =
@@ -231,11 +240,7 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
             sessionRef.current = null;
             setIsListening(false);
             setMicLevel(0);
-            setNotice(
-              usedServerFallback
-                ? 'Brave fallback: audio was sent to OpenAI for transcription. API usage may be billed.'
-                : null,
-            );
+            setNotice(null);
             if (rejected) {
               setCycle((value) => value + 1);
               return;
@@ -260,16 +265,10 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
               setNotice(
                 error instanceof Error ? error.message : 'Voice input failed. Please try again.',
               );
-              // An over-long clip was rejected before any metered call, so the
-              // user can simply try again. Permission, device, and other
-              // external-transcription failures need a deliberate retry:
-              // reopening the microphone would loop permission prompts or
-              // repeated metered API calls.
-              if (error instanceof TranscriptionRequestError && error.status === 413) {
-                setCycle((value) => value + 1);
-              } else {
-                setMuted(true);
-              }
+              // Permission, device and unsupported-browser failures need a
+              // deliberate retry: reopening the microphone would loop
+              // permission prompts.
+              setMuted(true);
             } else if (mountedRef.current) {
               setCycle((value) => value + 1);
             }

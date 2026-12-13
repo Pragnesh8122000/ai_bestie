@@ -95,7 +95,8 @@ class FakeAudioContext {
     };
   }
   createBuffer(_channels: number, length: number, rate: number) {
-    return { duration: length / rate };
+    const data = new Float32Array(length);
+    return { duration: length / rate, getChannelData: () => data };
   }
   createBufferSource() {
     return new FakeSource(this);
@@ -319,6 +320,136 @@ describe('cancellation', () => {
 
     expect(requests[0].headers['X-TTS-Generation']).toMatch(/^\d+$/);
     expect(requests.map((r) => r.headers['X-TTS-Chunk'])).toEqual(['1', '2']);
+  });
+});
+
+/* ------------------------- streamed PCM replies ------------------------- */
+
+// 8 kHz (the lowest accepted rate): 16 bytes = 1 ms of audio.
+const PCM_RATE = 8000;
+
+/** fetch answering with streamed PCM: `parts` ms of audio, one every `everyMs`. */
+function installStreamingTts(parts: number[], everyMs: number, firstByteMs = 10) {
+  const bodies: Array<{ closedAt: number | null }> = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init: FetchInit) => {
+      requests.push({
+        text: JSON.parse(init.body).text,
+        signal: init.signal,
+        headers: init.headers,
+      });
+      const state = { closedAt: null as number | null };
+      bodies.push(state);
+      await flush(firstByteMs);
+      let i = 0;
+      const body = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          if (i > 0) await flush(everyMs);
+          if (init.signal.aborted)
+            return controller.error(new DOMException('aborted', 'AbortError'));
+          if (i >= parts.length) {
+            state.closedAt = Date.now();
+            return controller.close();
+          }
+          controller.enqueue(new Uint8Array(parts[i++] * 16));
+        },
+      });
+      return {
+        ok: true,
+        status: 200,
+        headers: {
+          get: (h: string) => (h === 'Content-Type' ? `audio/pcm;rate=${PCM_RATE}` : null),
+        },
+        body,
+      };
+    }),
+  );
+  return bodies;
+}
+
+describe('streamed PCM playback', () => {
+  it('asks for a stream only where Web Audio can play one', async () => {
+    installTts(5, 30);
+    await load(true);
+    tts.beginSpeech();
+    tts.speakChunk('One.');
+    await flush(80);
+    expect((vi.mocked(fetch).mock.calls[0][1] as unknown as FetchInit).body).toContain(
+      '"stream":true',
+    );
+
+    tts.stopSpeaking();
+    installTts(5, 30);
+    await load(false);
+    tts.beginSpeech();
+    tts.speakChunk('One.');
+    await flush(80);
+    expect((vi.mocked(fetch).mock.calls[0][1] as unknown as FetchInit).body).not.toContain(
+      'stream',
+    );
+  });
+
+  it('starts speaking before the chunk has finished arriving, gaplessly', async () => {
+    // 6 x 100ms of audio, one piece every 40ms: faster than real time.
+    const bodies = installStreamingTts([100, 100, 100, 100, 100, 100], 40);
+    await load(true);
+    const onFirstAudio = vi.fn();
+    tts.beginSpeech(onFirstAudio);
+    tts.speakChunk('One.');
+    await flush(140); // ~3 pieces in: past the prebuffer, body still open
+    expect(onFirstAudio).toHaveBeenCalledTimes(1);
+    expect(bodies[0].closedAt).toBeNull();
+
+    await flush(900);
+    const [ctx] = FakeAudioContext.instances;
+    const slices = ctx.started.filter((s) => s.buffer!.duration > 0.01);
+    expect(slices.length).toBeGreaterThan(1);
+    const total = slices.reduce((sum, s) => sum + s.buffer!.duration, 0);
+    expect(total).toBeCloseTo(0.6, 6);
+    for (let i = 1; i < slices.length; i++) {
+      expect(slices[i].startAt).toBeCloseTo(
+        slices[i - 1].startAt + slices[i - 1].buffer!.duration,
+        6,
+      );
+    }
+  });
+
+  it('plays a streamed chunk and a following one back to back, in order', async () => {
+    installStreamingTts([150, 150], 20);
+    await load(true);
+    tts.beginSpeech();
+    tts.speakChunk('One.');
+    tts.speakChunk('Two.');
+    await flush(900);
+    const [ctx] = FakeAudioContext.instances;
+    const slices = ctx.started.filter((s) => s.buffer!.duration > 0.01);
+    expect(slices.reduce((sum, s) => sum + s.buffer!.duration, 0)).toBeCloseTo(0.6, 6);
+    for (let i = 1; i < slices.length; i++) {
+      expect(slices[i].startAt).toBeGreaterThanOrEqual(
+        slices[i - 1].startAt + slices[i - 1].buffer!.duration - 1e-9,
+      );
+    }
+  });
+
+  it('stopSpeaking() mid-stream aborts the body and silences what was scheduled', async () => {
+    installStreamingTts([300, 300, 300, 300, 300], 60);
+    await load(true);
+    const states: boolean[] = [];
+    tts.setTtsStateListener((s) => states.push(s));
+    tts.beginSpeech();
+    tts.speakChunk('One.');
+    await flush(100);
+    expect(states).toEqual([true]);
+    tts.stopSpeaking();
+
+    expect(requests[0].signal.aborted).toBe(true);
+    const [ctx] = FakeAudioContext.instances;
+    expect(ctx.started.every((s) => s.stopped)).toBe(true);
+    const before = ctx.started.length;
+    await flush(300);
+    expect(ctx.started.length).toBe(before); // nothing late from the old reply
+    expect(states[states.length - 1]).toBe(false);
   });
 });
 

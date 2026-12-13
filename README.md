@@ -16,7 +16,7 @@ AI Bestie is a full-stack web application where users switch among provisioned A
 - **5-Trait Personality Sliders** — Fine-tune directness, warmth, proactivity, depth, and accountability within archetype bounds
 - **Real-Time Streaming Chat** — Token-by-token SSE streaming with Gemini Flash (free tier, primary) falling back to OpenRouter (free models), avatar state animations (idle → thinking → speaking)
 - **Password + Google Sign-In** — Google Identity Services ID tokens are verified server-side, then reuse the same HTTP-only JWT session as password accounts
-- **Voice Conversation** — Immersive orb-first chat with browser speech recognition and an optional authenticated OpenAI transcription fallback for Brave/unsupported browsers. Voice replies use Fish Audio's hosted neural TTS and fall back to browser speech synthesis when needed.
+- **Voice Conversation** — Immersive orb-first chat with browser speech recognition (Chrome, Edge and Safari). Voice replies use Fish Audio's hosted neural TTS and fall back to browser speech synthesis when needed.
 - **Session Memory** — Last 20 messages kept in the conversation for context
 - **5-Layer System Prompts** — Identity → Voice → Rules → Context → Calibration, with Chain-of-Persona self-check
 - **8 Avatar Options** — Placeholder SVG avatars (Friend/Mentor)
@@ -35,7 +35,7 @@ AI Bestie is a full-stack web application where users switch among provisioned A
 | **Auth**        | Passport.js + Google Identity Services + JWT | Password/Google login, HTTP-only cookie session (7-day expiry) |
 | **Validation**  | Zod 3                                        | API input validation                                           |
 | **LLM (Chat)**  | Gemini Flash (free) → OpenRouter (free)      | Streaming conversation, primary + fallback                     |
-| **Voice (STT)** | Web Speech API → optional OpenAI transcription | Mic → text input; bounded Brave fallback                     |
+| **Voice (STT)** | Web Speech API (browser)                       | Mic → text input; Chrome, Edge and Safari                    |
 | **Voice (TTS)** | Fish Audio API → Web Speech fallback         | Text → spoken replies (hosted neural voice)                    |
 | **Security**    | Helmet, CORS, Rate Limiting                  | Production hardening                                           |
 
@@ -138,7 +138,6 @@ ai-bestie/
 - **Gemini API key** (free tier at [aistudio.google.com](https://aistudio.google.com/apikey)) — primary chat model
 - **OpenRouter API key** (free tier works) — fallback chat provider
 
-- **OpenAI API key is optional.** It is used only for the bounded server transcription fallback when immersive voice runs in Brave or another browser without working Web Speech recognition.
 - **npm** 10+
 
 ### 1. Clone & Install
@@ -182,10 +181,6 @@ GEMINI_FALLBACK_MODELS=gemini-3.7-flash,gemini-3.5-flash-lite
 # LLM — OpenRouter is the FALLBACK provider (free, https://openrouter.ai/keys)
 OPENROUTER_API_KEY=your-openrouter-api-key
 OPENROUTER_MODEL=google/gemma-4-31b-it:free
-
-# Optional Brave voice fallback (paid external processing)
-OPENAI_API_KEY=
-OPENAI_TRANSCRIPTION_MODEL=whisper-1
 ```
 
 ### 3. Start MongoDB
@@ -388,10 +383,6 @@ See [docs/persona-system.md](docs/persona-system.md) for the full 5-layer prompt
 | `OPENROUTER_API_KEY`            | Yes*     | OpenRouter key — fallback chat provider                                                                                                                                               |
 | `OPENROUTER_MODEL`              | No       | OpenRouter model id (default: `google/gemma-4-31b-it:free`)                                                                                                                           |
 | `OPENROUTER_FALLBACK_MODELS`    | No       | Ordered, de-duplicated OpenRouter fallbacks (default: `qwen/qwen3.8-27b:free,nvidia/nemotron-3-ultra-550b-a55b:free`)                                                                 |
-| `OPENAI_API_KEY`                | No       | Enables the paid, bounded server transcription fallback for Brave/unsupported immersive voice; browser recognition remains the free first choice.                                     |
-| `OPENAI_TRANSCRIPTION_MODEL`    | No       | Transcription model (default: `whisper-1`)                                                                                                                                            |
-| `TRANSCRIPTION_MAX_DURATION_MS` | No       | Maximum declared voice clip duration (default: 30000)                                                                                                                                 |
-| `TRANSCRIPTION_MAX_BYTES`       | No       | Maximum raw audio upload bytes (default: 2097152)                                                                                                                                     |
 | `TTS_ENABLED`                   | No       | Enable server voice replies (default: `true`). Without `FISH_API_KEY`, voice replies fall back to the browser voice.                                                                  |
 | `FISH_API_KEY`                  | No       | Fish Audio API key for voice replies (TTS).                                                                                                                                           |
 | `FISH_TTS_MODEL`                | No       | Fish Audio model (default: `s2.1-pro-free`).                                                                                                                                          |

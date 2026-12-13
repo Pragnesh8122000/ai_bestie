@@ -55,7 +55,7 @@ export interface ConversationSummary {
 // This caps generation length specifically for voice mode; text chat is
 // unaffected (see assembleSystemPrompt's own voiceMode branch for the prompt
 // side of this).
-const VOICE_MODE_MAX_TOKENS = 220;
+export const VOICE_MODE_MAX_TOKENS = 220;
 
 /**
  * Sent to the LLM (never stored or shown) when the persona opens a brand-new

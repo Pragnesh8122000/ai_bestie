@@ -110,20 +110,6 @@ export const ttsRateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Server transcription reaches a metered external API, so bound it separately
-// from ordinary app traffic as well as by upload bytes/duration in the route.
-export const transcriptionRateLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 10,
-  keyGenerator: requestKey,
-  message: {
-    success: false,
-    message: 'Too many transcription requests. Please wait a minute and try again.',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
 // Browser-side voice timings: a handful of small posts per spoken turn.
 export const metricsRateLimiter = rateLimit({
   windowMs: 60 * 1000,

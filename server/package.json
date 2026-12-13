@@ -11,7 +11,10 @@
     "seed": "tsx src/seed.ts",
     "migrate:auth": "tsx src/scripts/migrate-auth-providers.ts",
     "verify-voice": "tsx src/scripts/verify-voice.mts",
-    "voice-report": "tsx src/scripts/voice-report.mts"
+    "voice-report": "tsx src/scripts/voice-report.mts",
+    "voice-bench": "tsx src/scripts/voice-bench.mts",
+    "product-report": "tsx src/scripts/product-report.mts",
+    "eval": "tsx src/scripts/eval.mts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

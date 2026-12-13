@@ -4,6 +4,7 @@ import { requireAuth, metricsRateLimiter } from '../middleware/auth';
 import { catchAsync } from '../utils/errors';
 import { logMetric, voiceTurnId } from '../utils/metricsLog';
 import { formatIst } from '../utils/time';
+import { recordEvent } from '../services/productEvents';
 
 const router = Router();
 router.use(requireAuth);
@@ -56,6 +57,23 @@ router.post(
       startedAt: formatIst(input.startedAt),
       userId: req.userId,
     });
+    res.status(204).end();
+  }),
+);
+
+// POST /api/metrics/events — content-free product events from the client
+// (see models/ProductEvent.ts). Only these types, only numeric props.
+const eventSchema = z.object({
+  type: z.enum(['session_start', 'call_start', 'call_end', 'recap_opened']),
+  props: z.record(z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,31}$/), num).optional(),
+});
+
+router.post(
+  '/events',
+  metricsRateLimiter,
+  catchAsync(async (req, res) => {
+    const input = eventSchema.parse(req.body);
+    recordEvent(req.userId!, input.type, input.props);
     res.status(204).end();
   }),
 );

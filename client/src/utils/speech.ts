@@ -88,11 +88,26 @@ export interface ListenSession {
 // reliably fire `onend` at all after some `no-speech` errors — see the
 // restart logic below. A mid-sentence breath or thinking pause is well under
 // this, so words after a pause are no longer silently dropped.
-const SILENCE_COMMIT_MS = 1600;
+//
+// This wait is a fixed floor on every voice turn's latency: in real browser
+// logs (2026-12, `npm run voice-report`) every turn committed on this timer,
+// never on an early final result. VITE_STT_SILENCE_MS / _UNFINISHED_MS let a
+// build try a shorter window; shorter answers faster but cuts off more
+// thinking pauses, so change the default only with real-speech evidence.
+const SILENCE_COMMIT_MS = envMs('VITE_STT_SILENCE_MS', 1600);
 // A phrase that ends in a conjunction, preposition, or other continuation cue
 // is much more likely to be a thinking pause than the end of the turn. Give it
 // a wider window without adding latency to clean, complete final results.
-const UNFINISHED_SILENCE_COMMIT_MS = 2400;
+const UNFINISHED_SILENCE_COMMIT_MS = Math.max(
+  SILENCE_COMMIT_MS,
+  envMs('VITE_STT_SILENCE_UNFINISHED_MS', 2400),
+);
+
+function envMs(name: string, fallback: number): number {
+  const raw = (import.meta.env?.[name] as string | undefined)?.trim();
+  const value = raw ? Number(raw) : NaN;
+  return Number.isFinite(value) && value >= 300 && value <= 5000 ? value : fallback;
+}
 
 // Delay before starting the next recognition attempt after an unexpected
 // `onend`/`no-speech`. Calling `start()` synchronously from inside `onend`

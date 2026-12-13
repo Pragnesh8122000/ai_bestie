@@ -19,6 +19,7 @@ const FISH_ENV = [
   'FISH_TTS_SPEED',
   'FISH_TTS_LATENCY',
   'TTS_INFERENCE_TIMEOUT_MS',
+  'TTS_STREAM',
 ];
 const saved = Object.fromEntries(FISH_ENV.map((k) => [k, process.env[k]]));
 
@@ -189,6 +190,97 @@ describe('synthesize', () => {
     client.abort();
     await expect(pending).rejects.toBeTruthy();
     expect(upstreamSignal!.aborted).toBe(true);
+    expect(mod.ttsStatus().counters.cancelled).toBe(1);
+  });
+});
+
+describe('synthesizeStream', () => {
+  function sink() {
+    const events: string[] = [];
+    const chunks: Uint8Array[] = [];
+    return {
+      events,
+      chunks,
+      start: (type: string) => events.push(`start:${type}`),
+      write: (c: Uint8Array) => {
+        events.push(`write:${c.length}`);
+        chunks.push(c);
+      },
+    };
+  }
+
+  it('asks Fish Audio for 24 kHz PCM and forwards each piece as it arrives', async () => {
+    const mod = await load({ FISH_API_KEY: 'k' });
+    let pushMore!: () => void;
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(new Uint8Array([1, 2, 3, 4]));
+              pushMore = () => {
+                controller.enqueue(new Uint8Array([5, 6]));
+                controller.close();
+              };
+            },
+          }),
+        ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const out = sink();
+    const done = mod.synthesizeStream('Hello there.', new AbortController().signal, out);
+    await vi.waitFor(() => expect(out.events).toEqual(['start:audio/pcm;rate=24000', 'write:4']));
+    pushMore();
+    await done;
+    expect(out.events).toEqual(['start:audio/pcm;rate=24000', 'write:4', 'write:2']);
+    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(body).toMatchObject({ text: 'Hello there.', format: 'pcm', sample_rate: 24000 });
+  });
+
+  it('fails before starting on an upstream error, so the route can still answer 503', async () => {
+    const mod = await load({ FISH_API_KEY: 'k' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 401 })));
+    const out = sink();
+    await expect(
+      mod.synthesizeStream('Hi.', new AbortController().signal, out),
+    ).rejects.toMatchObject({ status: 401 });
+    expect(out.events).toEqual([]);
+  });
+
+  it('answers emoji-only text with silence without calling Fish Audio', async () => {
+    const mod = await load({ FISH_API_KEY: 'k' });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const out = sink();
+    await mod.synthesizeStream('🙂', new AbortController().signal, out);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(out.events[0]).toBe('start:audio/pcm;rate=24000');
+    expect(out.chunks[0].length).toBe(2400);
+  });
+
+  it('aborts the upstream stream when the client goes away mid-audio', async () => {
+    const mod = await load({ FISH_API_KEY: 'k' });
+    let upstreamSignal!: AbortSignal;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        upstreamSignal = init.signal!;
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(new Uint8Array([1, 2]));
+            },
+          }),
+        );
+      }),
+    );
+    const ac = new AbortController();
+    const out = sink();
+    const done = mod.synthesizeStream('Hello.', ac.signal, out);
+    await vi.waitFor(() => expect(out.events.length).toBe(2));
+    ac.abort();
+    await expect(done).rejects.toBeTruthy();
+    expect(upstreamSignal.aborted).toBe(true);
     expect(mod.ttsStatus().counters.cancelled).toBe(1);
   });
 });

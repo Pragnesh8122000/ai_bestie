@@ -24,13 +24,16 @@ describe('serializeAuthUser', () => {
       activePersonaId: 'persona-1',
       preferences: { theme: 'system', notifications: true },
       createdAt,
+      // Phase-2 flags: every one present, all off without env configuration.
+      features: expect.objectContaining({ memory: false, checkins: false, personaCreation: false }),
     });
     expect(result).not.toHaveProperty('password');
     expect(result).not.toHaveProperty('googleSubject');
   });
 
   it('reports legacy password users honestly before migration runs', () => {
-    expect(serializeAuthUser({ id: 'legacy', email: 'old@example.com', name: 'Old' }))
-      .toMatchObject({ id: 'legacy', authProviders: ['password'] });
+    expect(
+      serializeAuthUser({ id: 'legacy', email: 'old@example.com', name: 'Old' }),
+    ).toMatchObject({ id: 'legacy', authProviders: ['password'] });
   });
 });

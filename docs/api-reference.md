@@ -588,31 +588,6 @@ data: {"type":"error","message":"Reply timed out. Please try again."}
 
 ---
 
-## Voice Transcription
-
-### POST /api/transcriptions
-
-Authenticated fallback for browsers whose Web Speech backend is unavailable
-(notably Brave). Send the raw audio body with `Content-Type` set to a supported
-audio type and `X-Audio-Duration-Ms` set to the recorded duration.
-
-- Maximum default duration: 30 seconds
-- Maximum default body: 2 MiB
-- Supported: FLAC, MP3/MPEG, MP4/M4A, OGG, WAV, WebM
-- Requires `OPENAI_API_KEY`; audio is forwarded to OpenAI's transcription API
-  and can incur usage charges. AI Bestie does not log or persist the bytes.
-
-**Response (200):**
-
-```json
-{ "success": true, "data": { "text": "Hello bestie" } }
-```
-
-**Common errors:** `401` unauthenticated, `413` duration/body limit, `415`
-unsupported format, `429` busy/rate-limited, `503` fallback not configured.
-
----
-
 ### DELETE /api/conversations/:id
 
 Delete a conversation.

@@ -1,71 +1,15 @@
-import { transcribeVoiceClip } from '../api/transcription';
 import { isSTTSupported, listenOnce, type ListenSession } from './speech';
 import { createVoiceTrace, type VoiceTrace } from './voiceTrace';
 
 // A turn cap, not a single recognition session's length — `listenOnce` now
 // restarts transparently across pauses, so this only bounds one whole turn.
 const DEFAULT_MAX_MS = 30_000;
-// Keep a small transport margin under the server's matching 30s limit. This
-// used to be 11.5s, which silently clipped longer sentences.
-const SERVER_CLIP_MAX_MS = 29_500;
-// Preserve the fast 1.2s commit for short fallback answers; longer fallback
-// utterances use LONG_SPEECH_SILENCE_MS below.
-const END_OF_SPEECH_SILENCE_MS = 1_200;
-const LONG_SPEECH_SILENCE_MS = 2_200;
-const LONG_UTTERANCE_MS = 1_200;
 
-/**
- * Energy-based end-of-turn detection for the recorded (server fallback) path,
- * fed the analyser level (0..1) the orb already uses. Ends the turn after
- * speech followed by `silenceMs` of quiet, so a short answer is uploaded in
- * ~1s instead of after the whole recording window.
- */
-export function createEndOfSpeechDetector({
-  speechLevel = 0.12,
-  silenceLevel = 0.06,
-  silenceMs = END_OF_SPEECH_SILENCE_MS,
-  minSpeechMs = 250,
-} = {}) {
-  let speechStartedAt: number | null = null;
-  let lastLoudAt = 0;
-  let heardSpeech = false;
-  let noiseFloor = 0.015;
-  return {
-    /** Feed one level sample; returns true once the speaker has finished. */
-    update(level: number, now: number): boolean {
-      if (level >= speechLevel) {
-        speechStartedAt ??= now;
-        lastLoudAt = now;
-        if (now - speechStartedAt >= minSpeechMs) heardSpeech = true;
-      } else {
-        if (!heardSpeech) {
-          // Learn the room's baseline before speech starts. The activity floor
-          // stays capped below the speech threshold, so a noisy room can delay
-          // commit but cannot manufacture speech.
-          noiseFloor = noiseFloor * 0.92 + level * 0.08;
-          if (level < silenceLevel) speechStartedAt = null; // a click, not speech
-        }
-
-        const activityLevel = Math.max(0.025, Math.min(silenceLevel, noiseFloor + 0.02));
-        // Once speech is established, quieter trailing syllables still count as
-        // activity. The old code only refreshed on `speechLevel`, so soft words
-        // at the end of a sentence were included in the 1.2s silence window.
-        if (heardSpeech && level >= activityLevel) lastLoudAt = now;
-      }
-      const utteranceMs = speechStartedAt === null ? 0 : lastLoudAt - speechStartedAt;
-      const requiredSilence = utteranceMs >= LONG_UTTERANCE_MS ? LONG_SPEECH_SILENCE_MS : silenceMs;
-      const activityLevel = Math.max(0.025, Math.min(silenceLevel, noiseFloor + 0.02));
-      return heardSpeech && level < activityLevel && now - lastLoudAt >= requiredSilence;
-    },
-    lastSpeechAt(): number | null {
-      return heardSpeech ? lastLoudAt : null;
-    },
-  };
-}
+export const UNSUPPORTED_VOICE_MESSAGE =
+  'This browser does not support voice input. Use Chrome, Edge or Safari, or type instead.';
 
 export interface VoiceTurnResult {
   transcript: string;
-  usedServerFallback: boolean;
 }
 
 export interface VoiceTurnSession {
@@ -77,7 +21,6 @@ export interface VoiceTurnTiming {
   captureStartedAt: number;
   speechEndedAt: number;
   transcriptReadyAt: number;
-  usedServerFallback: boolean;
   /** Stage timeline for this turn; handed on to the chat request and TTS. */
   trace?: VoiceTrace;
 }
@@ -95,21 +38,19 @@ async function isBraveBrowser(): Promise<boolean> {
 }
 
 interface Capture {
-  stop: () => Promise<{ blob: Blob; durationMs: number }>;
+  stop: () => Promise<void>;
 }
 
-function recorderMimeType(): string | undefined {
-  if (typeof MediaRecorder === 'undefined') return undefined;
-  const candidates = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm'];
-  return candidates.find((type) => MediaRecorder.isTypeSupported?.(type));
-}
-
+/**
+ * Open the microphone only to drive the orb's level meter while the browser's
+ * speech recognizer does the actual transcription. Nothing is recorded.
+ */
 async function startCapture(
   onLevel?: (level: number) => void,
   trace?: VoiceTrace,
 ): Promise<Capture> {
-  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-    throw new Error('Microphone recording is not supported in this browser.');
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error('Microphone access is not supported in this browser.');
   }
 
   trace?.mark('mic.request');
@@ -122,21 +63,10 @@ async function startCapture(
     },
   });
   trace?.mark('mic.granted');
-  const chunks: BlobPart[] = [];
-  const mimeType = recorderMimeType();
-  const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-  const startedAt = performance.now();
-  let stopped: Promise<{ blob: Blob; durationMs: number }> | null = null;
   let frame = 0;
   let context: AudioContext | null = null;
   let source: MediaStreamAudioSourceNode | null = null;
   let analyser: AnalyserNode | null = null;
-
-  recorder.ondataavailable = (event) => {
-    if (event.data.size > 0) chunks.push(event.data);
-  };
-  recorder.start(250);
-  trace?.mark('recorder.started');
 
   try {
     const AudioContextCtor =
@@ -159,33 +89,20 @@ async function startCapture(
       frame = requestAnimationFrame(read);
     }
   } catch {
-    // Recording remains functional when an analyser cannot be created. The orb
-    // keeps its deterministic listening animation in that case.
+    // The meter is cosmetic. The orb keeps its deterministic listening
+    // animation when an analyser cannot be created.
   }
 
+  let stopped: Promise<void> | null = null;
   const stop = () => {
-    if (stopped) return stopped;
-    stopped = new Promise<{ blob: Blob; durationMs: number }>((resolve) => {
-      const finish = () => {
-        if (frame) cancelAnimationFrame(frame);
-        onLevel?.(0);
-        source?.disconnect();
-        analyser?.disconnect();
-        void context?.close().catch(() => {});
-        stream.getTracks().forEach((track) => track.stop());
-        resolve({
-          blob: new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }),
-          durationMs: Math.max(1, performance.now() - startedAt),
-        });
-      };
-
-      if (recorder.state === 'inactive') {
-        finish();
-        return;
-      }
-      recorder.addEventListener('stop', finish, { once: true });
-      recorder.stop();
-    });
+    stopped ??= (async () => {
+      if (frame) cancelAnimationFrame(frame);
+      onLevel?.(0);
+      source?.disconnect();
+      analyser?.disconnect();
+      void context?.close().catch(() => {});
+      stream.getTracks().forEach((track) => track.stop());
+    })();
     return stopped;
   };
 
@@ -193,23 +110,24 @@ async function startCapture(
 }
 
 /**
- * Capture one voice turn. Browser recognition remains the fast/free path.
- * Brave is detected before its known-slow `network` failure; an unavailable
- * recognizer or runtime network failure uses the same bounded recording and
- * authenticated server transcription endpoint.
+ * Capture one voice turn with the browser's speech recognizer (free, no audio
+ * leaves the browser except to the browser vendor's own service). Browsers
+ * without a working recognizer, such as Brave and Firefox, are rejected with
+ * UNSUPPORTED_VOICE_MESSAGE. A silent barge-in probe (`silent`) never reports
+ * that: it just stays quiet so the persona's reply is not interrupted by an
+ * error.
  */
 export function startVoiceTurn(
   onLevel?: (level: number) => void,
   maxMs = DEFAULT_MAX_MS,
   onInterim?: (text: string) => void,
-  allowServerFallback = true,
+  silent = false,
   onTiming?: (timing: VoiceTurnTiming) => void,
 ): VoiceTurnSession {
   const trace = createVoiceTrace();
   let cancelled = false;
   let recognition: ListenSession | null = null;
   let capture: Capture | null = null;
-  const upload = new AbortController();
   let wakeWait: (() => void) | null = null;
 
   const wait = (ms: number) =>
@@ -221,124 +139,64 @@ export function startVoiceTurn(
       };
     });
 
-  // Tracks the mic level for the fallback path's end-of-speech detection.
-  const endOfSpeech = createEndOfSpeechDetector();
-  let speakerFinished = false;
-  let speechEndedAt: number | null = null;
-  const levelSink = (level: number) => {
-    onLevel?.(level);
-    if (endOfSpeech.update(level, performance.now())) {
-      speakerFinished = true;
-      speechEndedAt ??= endOfSpeech.lastSpeechAt() ?? performance.now();
-      wakeWait?.();
-    }
-  };
-
   const promise = (async (): Promise<VoiceTurnResult> => {
     const startedAt = performance.now();
 
-    // Brave exposes the constructor but disables the Google recognition
-    // backend. Waiting for its inevitable `network` error cost 4–5 seconds in
-    // a real browser before the recording could even be uploaded. Detect the
-    // browser first and go directly to the already-configured fallback.
-    const brave = await isBraveBrowser();
+    // Brave exposes the recognizer constructor but disables the Google backend
+    // behind it, so it only fails with a `network` error after 4–5 seconds.
+    // Detect it first instead of making the user wait for that.
+    const unsupported = (await isBraveBrowser()) || !isSTTSupported();
     trace.mark('brave_check');
-    trace.meta('brave', brave);
-    if (brave && !allowServerFallback) {
-      // Silent barge-in probes must never upload paid audio. Keep this session
-      // cancellable until the speaking state ends instead of spinning a rapid
-      // create/fail/retry loop in Brave.
+    trace.setPath('browser');
+    if (unsupported) {
+      if (!silent) throw new Error(UNSUPPORTED_VOICE_MESSAGE);
+      // Keep the probe cancellable until the speaking state ends instead of
+      // spinning a rapid create/fail/retry loop.
       await wait(maxMs);
-      return { transcript: '', usedServerFallback: false };
+      return { transcript: '' };
     }
 
-    capture = await startCapture(levelSink, trace);
+    capture = await startCapture(onLevel, trace);
     if (cancelled) {
       await capture.stop();
-      return { transcript: '', usedServerFallback: false };
+      return { transcript: '' };
     }
 
-    let shouldFallback = brave || !isSTTSupported();
-    trace.setPath(shouldFallback ? 'server-fallback' : 'browser');
-    if (!shouldFallback) {
-      recognition = listenOnce(
-        'en-US',
-        onInterim,
-        maxMs,
-        (at) => {
-          speechEndedAt = at;
-          trace.mark('stt.last_result', at);
-        },
-        trace,
-      );
-      try {
-        const transcript = (await recognition.promise).trim();
-        if (cancelled) return { transcript: '', usedServerFallback: false };
-        if (transcript) {
-          await capture.stop();
-          const transcriptReadyAt = performance.now();
-          trace.mark('stt.transcript', transcriptReadyAt);
-          onTiming?.({
-            captureStartedAt: startedAt,
-            speechEndedAt: speechEndedAt ?? transcriptReadyAt,
-            transcriptReadyAt,
-            usedServerFallback: false,
-            trace,
-          });
-          return { transcript, usedServerFallback: false };
-        }
-        await capture.stop();
-        return { transcript: '', usedServerFallback: false };
-      } catch (error) {
-        if (cancelled) return { transcript: '', usedServerFallback: false };
-        const code = error instanceof Error ? error.message : '';
-        if (code !== 'network') {
-          await capture.stop();
-          throw error;
-        }
-        shouldFallback = true;
-        trace.setPath('server-fallback');
-        trace.mark('stt.network_error');
-      }
-    }
-
-    if (!shouldFallback) return { transcript: '', usedServerFallback: false };
-    if (!allowServerFallback) {
-      await capture.stop();
-      return { transcript: '', usedServerFallback: false };
-    }
-    // Record until the speaker pauses, or the clip limit — whichever first.
-    const deadline = startedAt + Math.min(maxMs, SERVER_CLIP_MAX_MS);
-    while (!cancelled && !speakerFinished && performance.now() < deadline) {
-      await wait(Math.min(100, deadline - performance.now()));
-    }
-    const recording = await capture.stop();
-    trace.mark('capture.stopped');
-    trace.meta('audio_ms', Math.round(recording.durationMs));
-    trace.meta('audio_bytes', recording.blob.size);
-    if (cancelled || recording.blob.size === 0) {
-      return { transcript: '', usedServerFallback: true };
-    }
-    trace.mark('stt.upload_start');
-    const result = await transcribeVoiceClip(
-      recording.blob,
-      recording.durationMs,
-      upload.signal,
-      trace.id,
-    );
-    const transcriptReadyAt = performance.now();
-    trace.mark('stt.upload_end', transcriptReadyAt);
-    trace.mark('stt.transcript', transcriptReadyAt);
-    trace.mark('stt.last_result', speechEndedAt ?? endOfSpeech.lastSpeechAt() ?? undefined);
-    onTiming?.({
-      captureStartedAt: startedAt,
-      speechEndedAt:
-        speechEndedAt ?? endOfSpeech.lastSpeechAt() ?? recording.durationMs + startedAt,
-      transcriptReadyAt,
-      usedServerFallback: true,
+    let speechEndedAt: number | null = null;
+    recognition = listenOnce(
+      'en-US',
+      onInterim,
+      maxMs,
+      (at) => {
+        speechEndedAt = at;
+        trace.mark('stt.last_result', at);
+      },
       trace,
-    });
-    return { transcript: result.text.trim(), usedServerFallback: true };
+    );
+    try {
+      const transcript = (await recognition.promise).trim();
+      await capture.stop();
+      if (cancelled || !transcript) return { transcript: '' };
+      const transcriptReadyAt = performance.now();
+      trace.mark('stt.transcript', transcriptReadyAt);
+      onTiming?.({
+        captureStartedAt: startedAt,
+        speechEndedAt: speechEndedAt ?? transcriptReadyAt,
+        transcriptReadyAt,
+        trace,
+      });
+      return { transcript };
+    } catch (error) {
+      await capture.stop();
+      if (cancelled) return { transcript: '' };
+      trace.mark('stt.network_error');
+      // A runtime `network` failure is the same blocked-backend case as Brave.
+      if (error instanceof Error && error.message === 'network') {
+        if (silent) return { transcript: '' };
+        throw new Error(UNSUPPORTED_VOICE_MESSAGE);
+      }
+      throw error;
+    }
   })().finally(() => {
     recognition = null;
     capture = null;
@@ -353,7 +211,6 @@ export function startVoiceTurn(
       cancelled = true;
       recognition?.stop();
       wakeWait?.();
-      upload.abort();
       void capture?.stop();
       onLevel?.(0);
     },

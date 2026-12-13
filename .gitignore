@@ -59,3 +59,11 @@ coverage/
 **/.claude-flow/
 **/.lavish/
 **/.agents/
+
+# Load-test env holds only fake keys (see tests/load/.env.loadtest)
+!tests/load/.env.loadtest
+tests/load/.data/
+
+# Playwright output
+client/test-results/
+client/playwright-report/

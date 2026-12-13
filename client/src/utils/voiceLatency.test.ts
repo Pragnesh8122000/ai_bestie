@@ -18,7 +18,6 @@ describe('voice turn latency trace', () => {
       captureStartedAt: 100,
       speechEndedAt: 1_000,
       transcriptReadyAt: 1_650,
-      usedServerFallback: false,
     });
     trace.markFirstLlmToken(2_350);
     const metrics = trace.markFirstTtsAudio(3_100);
@@ -41,7 +40,6 @@ describe('voice turn latency trace', () => {
       captureStartedAt: 0,
       speechEndedAt: 100,
       transcriptReadyAt: 200,
-      usedServerFallback: true,
     };
     const cancelled = createVoiceTurnLatencyTrace(timing);
     cancelled.markFirstLlmToken(300);
@@ -50,7 +48,7 @@ describe('voice turn latency trace', () => {
 
     const completed = createVoiceTurnLatencyTrace(timing);
     completed.markFirstLlmToken(300);
-    expect(completed.markFirstTtsAudio(400)?.path).toBe('server-fallback');
+    expect(completed.markFirstTtsAudio(400)?.path).toBe('browser');
     expect(completed.markFirstTtsAudio(500)).toBeNull();
     expect(info).toHaveBeenCalledTimes(1);
     info.mockRestore();
@@ -67,7 +65,6 @@ describe('voice turn latency trace', () => {
         captureStartedAt: 0,
         speechEndedAt: 100,
         transcriptReadyAt: 200,
-        usedServerFallback: false,
       });
       trace.markFirstLlmToken(300);
       expect(trace.markFirstTtsAudio(400)?.speechToFirstAudioMs).toBe(300);

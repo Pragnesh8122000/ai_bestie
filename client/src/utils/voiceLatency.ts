@@ -2,7 +2,7 @@ import type { VoiceTurnTiming } from './voiceCapture';
 
 export interface VoiceTurnLatencyMetrics {
   turnId: number;
-  path: 'browser' | 'server-fallback';
+  path: 'browser';
   speechToTranscriptMs: number;
   transcriptToFirstTokenMs: number;
   firstTokenToFirstAudioMs: number;
@@ -61,7 +61,7 @@ export function createVoiceTurnLatencyTrace(timing: VoiceTurnTiming): VoiceTurnL
       completed = true;
       const metrics: VoiceTurnLatencyMetrics = {
         turnId,
-        path: timing.usedServerFallback ? 'server-fallback' : 'browser',
+        path: 'browser',
         speechToTranscriptMs: elapsed(timing.speechEndedAt, timing.transcriptReadyAt),
         transcriptToFirstTokenMs: elapsed(timing.transcriptReadyAt, firstTokenAt),
         firstTokenToFirstAudioMs: elapsed(firstTokenAt, at),

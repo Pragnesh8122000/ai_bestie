@@ -1,3 +1,3 @@
 export { User } from './User';
 export { Persona } from './Persona';
-export { Conversation } from './Conversation';
+export { Conversation } from './Conversation';export { ProductEvent } from './ProductEvent';

@@ -8,7 +8,19 @@ export interface AuthUser {
   activePersonaId?: string;
   preferences?: Record<string, any>;
   createdAt?: string;
+  /** Phase-2 feature flags, decided by the server per user (see server/src/features/flags.ts). */
+  features?: Partial<Record<FeatureFlag, boolean>>;
 }
+
+export type FeatureFlag =
+  | 'memory'
+  | 'checkins'
+  | 'recap'
+  | 'personaCreation'
+  | 'voicePicker'
+  | 'emotionVoice'
+  | 'voiceNotes'
+  | 'memoryJournal';
 
 export interface AuthResponse {
   success: boolean;

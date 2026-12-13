@@ -4,11 +4,11 @@ import request from 'supertest';
 vi.mock('../services/ttsService', async () => {
   const actual =
     await vi.importActual<typeof import('../services/ttsService')>('../services/ttsService');
-  return { ...actual, synthesize: vi.fn() };
+  return { ...actual, synthesize: vi.fn(), synthesizeStream: vi.fn() };
 });
 
 import app from '../app';
-import { synthesize } from '../services/ttsService';
+import { synthesize, synthesizeStream } from '../services/ttsService';
 import { TtsBusyError, TtsQueueTimeoutError } from '../services/ttsQueue';
 import { FishAudioError } from '../services/fishAudioTts';
 import { generateToken } from '../utils/jwt';
@@ -159,6 +159,59 @@ describe('/api/tts', () => {
     await expect(pending).rejects.toThrow();
     await new Promise((r) => setTimeout(r, 30));
     expect(seen!.aborted).toBe(true);
+  });
+
+  it('streams PCM to a client that asks for it', async () => {
+    vi.mocked(synthesizeStream).mockImplementation(async (_text, _signal, out) => {
+      out.start('audio/pcm;rate=24000');
+      out.write(new Uint8Array([1, 2, 3, 4]));
+      out.write(new Uint8Array([5, 6]));
+    });
+    const res = await request(app)
+      .post('/api/tts')
+      .set('Cookie', `token=${token}`)
+      .send({ text: 'Hi there.', stream: true })
+      .buffer(true)
+      .parse((r, cb) => {
+        const parts: Buffer[] = [];
+        r.on('data', (c: Buffer) => parts.push(c));
+        r.on('end', () => cb(null, Buffer.concat(parts)));
+      })
+      .expect(200);
+    expect(res.headers['content-type']).toBe('audio/pcm;rate=24000');
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect([...(res.body as Buffer)]).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(synthesize).not.toHaveBeenCalled();
+  });
+
+  it('still answers 503 + Retry-After when a stream fails before any audio', async () => {
+    vi.mocked(synthesizeStream).mockRejectedValue(new TtsBusyError());
+    const res = await request(app)
+      .post('/api/tts')
+      .set('Cookie', `token=${token}`)
+      .send({ text: 'Hi.', stream: true })
+      .expect(503);
+    expect(res.headers['retry-after']).toBe('1');
+  });
+
+  it('ends the response with the audio already sent when a stream fails midway', async () => {
+    vi.mocked(synthesizeStream).mockImplementation(async (_text, _signal, out) => {
+      out.start('audio/pcm;rate=24000');
+      out.write(new Uint8Array([9, 9]));
+      throw new FishAudioError(500);
+    });
+    const res = await request(app)
+      .post('/api/tts')
+      .set('Cookie', `token=${token}`)
+      .send({ text: 'Hi.', stream: true })
+      .buffer(true)
+      .parse((r, cb) => {
+        const parts: Buffer[] = [];
+        r.on('data', (c: Buffer) => parts.push(c));
+        r.on('end', () => cb(null, Buffer.concat(parts)));
+      })
+      .expect(200);
+    expect([...(res.body as Buffer)]).toEqual([9, 9]);
   });
 
   it('exposes a content-free health check without auth', async () => {

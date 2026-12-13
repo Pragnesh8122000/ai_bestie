@@ -34,6 +34,13 @@ import {
 import { browserVoiceUtterances, languageUtterances, playUtterance } from './browserVoice';
 import { finishActiveVoiceTrace, getActiveVoiceTrace, type ChunkTrace } from './voiceTrace';
 import { splitChunks } from './speechChunker';
+import {
+  PcmDecoder,
+  pcmSampleRate,
+  pcmToWav,
+  STREAM_MIN_SLICE_MS,
+  STREAM_PREBUFFER_MS,
+} from './pcmStream';
 import { detectSpeechLanguage } from './speechText';
 
 type TtsStateListener = (speaking: boolean) => void;
@@ -42,6 +49,12 @@ type QueueItem = (
   | { kind: 'buffer'; buffer: AudioBuffer; blob: Blob }
   | { kind: 'remote'; audio: HTMLAudioElement; url: string; durationMs: number }
   | { kind: 'local'; utts: SpeechSynthesisUtterance[] }
+  | {
+      kind: 'stream';
+      reader: ReadableStreamDefaultReader<Uint8Array>;
+      sampleRate: number;
+      ac: AbortController;
+    }
 ) & { trace?: ChunkTrace };
 
 // Chunks synthesized ahead of the one playing. Two, not one: a second request
@@ -61,6 +74,9 @@ const SCHEDULE_LEAD_S = 0.25;
 // never fires, so one stuck element can't freeze the rest of the reply.
 const PLAYBACK_GRACE_MS = 5_000;
 const DEFAULT_SAMPLE_RATE = 24_000; // WAV header fallback only
+// A streamed chunk whose body goes this long without a byte is abandoned
+// (what already arrived still plays).
+const STREAM_STALL_MS = 10_000;
 
 let stateListener: TtsStateListener | null = null;
 let levelListener: TtsLevelListener | null = null;
@@ -137,6 +153,10 @@ function revoke(url: string): void {
 
 function discard(item: QueueItem): void {
   if (item.kind === 'remote') revoke(item.url);
+  if (item.kind === 'stream') {
+    item.ac.abort();
+    inflight.delete(item.ac);
+  }
 }
 
 /** Invalidate the current reply: queued text, requests, and audio. */
@@ -292,8 +312,12 @@ function markSpeaking(): void {
  * returns when it has finished, or after its watchdog.
  */
 async function playItem(queued: QueueItem, mySession: number): Promise<void> {
-  let item: Exclude<QueueItem, { kind: 'buffer' }>;
-  if (queued.kind === 'buffer') {
+  let item: Exclude<QueueItem, { kind: 'buffer' } | { kind: 'stream' }>;
+  if (queued.kind === 'stream') {
+    const fallback = await playStream(queued, mySession);
+    if (!fallback) return;
+    item = fallback;
+  } else if (queued.kind === 'buffer') {
     const resumeStartedAt = performance.now();
     if (await ensureRunning()) {
       if (mySession !== speechSession) return;
@@ -339,6 +363,130 @@ async function playItem(queued: QueueItem, mySession: number): Promise<void> {
   playedChunks++;
   if (item.kind === 'remote') await playElement(item, mySession);
   else for (const utt of item.utts) if (mySession === speechSession) await playUtterance(utt);
+}
+
+/** Read the next piece of a streamed body, or null at its end / on a stall. */
+async function readWithStall(
+  item: Extract<QueueItem, { kind: 'stream' }>,
+): Promise<Uint8Array | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const result = await Promise.race([
+      item.reader.read(),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), STREAM_STALL_MS);
+      }),
+    ]);
+    if (!result || result.done) {
+      if (!result) item.ac.abort();
+      return null;
+    }
+    return result.value ?? new Uint8Array(0);
+  } catch {
+    return null; // aborted (stop / new reply) or the connection broke
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Play a streamed (raw PCM) chunk as it arrives: the first slice is scheduled
+ * once STREAM_PREBUFFER_MS of audio is in, later slices back-to-back behind
+ * it, so speech starts on the first bytes rather than after the whole chunk
+ * has been synthesized. Returns an <audio>-element item to play instead when
+ * Web Audio is still locked, else null once the chunk is (nearly) played.
+ */
+async function playStream(
+  item: Extract<QueueItem, { kind: 'stream' }>,
+  mySession: number,
+): Promise<Extract<QueueItem, { kind: 'remote' }> | null> {
+  const resumeStartedAt = performance.now();
+  const running = await ensureRunning();
+  const ctx = getAudioContext();
+  const live = () => mySession === speechSession;
+  try {
+    if (!running || !ctx) {
+      // Autoplay hasn't unlocked Web Audio: collect the chunk, play it as WAV.
+      const parts: Uint8Array[] = [];
+      let size = 0;
+      for (let part = await readWithStall(item); part && live(); part = await readWithStall(item)) {
+        parts.push(part);
+        size += part.length;
+      }
+      if (!live() || !size) return null;
+      const pcm = new Uint8Array(size);
+      let at = 0;
+      for (const part of parts) {
+        pcm.set(part, at);
+        at += part.length;
+      }
+      return remoteItem(pcmToWav(pcm, item.sampleRate), (size / 2 / item.sampleRate) * 1000);
+    }
+
+    const decoder = new PcmDecoder();
+    const queued: Float32Array[] = [];
+    let queuedSamples = 0;
+    let totalSamples = 0;
+    let bytes = 0;
+    let slices = 0;
+    let end = 0;
+    const samplesFor = (ms: number) => Math.ceil((ms / 1000) * item.sampleRate);
+
+    const scheduleQueued = () => {
+      if (!queuedSamples || !live()) return;
+      const buffer = ctx.createBuffer(1, queuedSamples, item.sampleRate);
+      const channel = buffer.getChannelData(0);
+      let at = 0;
+      for (const part of queued) {
+        channel.set(part, at);
+        at += part.length;
+      }
+      queued.length = 0;
+      queuedSamples = 0;
+      if (slices++ === 0) {
+        const prevEnd = scheduledEnd();
+        const gapMs =
+          playedChunks > 0 && ctx.currentTime > prevEnd ? (ctx.currentTime - prevEnd) * 1000 : 0;
+        markSpeaking();
+        end = scheduleBuffer(buffer);
+        item.trace?.mark('scheduled');
+        item.trace?.set({ gapMs: Math.round(gapMs) });
+        if (playedChunks++ === 0) {
+          const trace = getActiveVoiceTrace();
+          trace?.meta('audio_resume_ms', Math.round(performance.now() - resumeStartedAt));
+          trace?.meta('ctx_state', ctx.state);
+          const out = ctx.outputLatency || ctx.baseLatency || 0;
+          trace?.meta('output_latency_ms', Math.round(out * 1000));
+        }
+      } else {
+        end = scheduleBuffer(buffer);
+      }
+    };
+
+    for (let part = await readWithStall(item); part && live(); part = await readWithStall(item)) {
+      if (!bytes && part.length) {
+        item.trace?.mark('body');
+        item.trace?.mark('decoded');
+      }
+      bytes += part.length;
+      const samples = decoder.push(part);
+      if (!samples.length) continue;
+      queued.push(samples);
+      queuedSamples += samples.length;
+      totalSamples += samples.length;
+      const threshold = samplesFor(slices === 0 ? STREAM_PREBUFFER_MS : STREAM_MIN_SLICE_MS);
+      if (queuedSamples >= threshold) scheduleQueued();
+    }
+    if (!live()) return null;
+    scheduleQueued();
+    item.trace?.set({ bytes, audioMs: Math.round((totalSamples / item.sampleRate) * 1000) });
+    if (!slices) return null;
+    const result = await waitForTime(end - SCHEDULE_LEAD_S);
+    if (result === 'stalled' && live()) stopAll();
+    return null;
+  } finally {
+    inflight.delete(item.ac);
+  }
 }
 
 function playElement(
@@ -413,7 +561,28 @@ function estimatedDurationMs(type: string, data: ArrayBuffer | null, size: numbe
 }
 
 /** Turn a successful /api/tts response into something playable, or null if empty. */
-async function toItem(res: Response, trace?: ChunkTrace): Promise<QueueItem | null> {
+async function toItem(
+  res: Response,
+  ac: AbortController,
+  trace?: ChunkTrace,
+): Promise<QueueItem | null> {
+  const sampleRate = pcmSampleRate(res.headers?.get?.('Content-Type'));
+  if (sampleRate) {
+    // Streamed PCM: hand the body to the player unread; the request stays
+    // abortable (in `inflight`) until the player has drained it.
+    if (res.body && typeof res.body.getReader === 'function') {
+      return { kind: 'stream', reader: res.body.getReader(), sampleRate, ac };
+    }
+    const data = new Uint8Array(await res.arrayBuffer());
+    trace?.mark('body');
+    if (!data.byteLength) return null;
+    const blob = pcmToWav(data, sampleRate);
+    const buffer = getAudioContext() ? await decodeAudio(await blob.arrayBuffer()) : null;
+    trace?.mark('decoded');
+    return buffer
+      ? { kind: 'buffer', buffer, blob }
+      : remoteItem(blob, (data.byteLength / 2 / sampleRate) * 1000);
+  }
   if (isWebAudioSupported() && typeof res.arrayBuffer === 'function' && getAudioContext()) {
     const data = await res.arrayBuffer();
     trace?.mark('body');
@@ -435,6 +604,15 @@ async function toItem(res: Response, trace?: ChunkTrace): Promise<QueueItem | nu
   if (!blob || blob.size === 0) return null;
   trace?.mark('decoded');
   return remoteItem(blob, estimatedDurationMs(audioType(res), null, blob.size));
+}
+
+/** Streamed PCM is only requested where Web Audio can schedule it as it arrives. */
+function canStream(): boolean {
+  return (
+    isWebAudioSupported() &&
+    typeof ReadableStream !== 'undefined' &&
+    typeof Float32Array !== 'undefined'
+  );
 }
 
 /** One retry, only for failures that are transient and safe to repeat. */
@@ -507,6 +685,7 @@ async function fetchItemUntraced(
     trace?.mark('fetchStart');
     let res: Response | null = null;
     let failure: unknown = null;
+    let streaming = false;
     try {
       res = await fetch('/api/tts', {
         method: 'POST',
@@ -518,12 +697,15 @@ async function fetchItemUntraced(
           'X-TTS-Chunk': String(seq),
           ...(voiceTurn ? { 'X-Voice-Turn': voiceTurn } : {}),
         },
-        body: JSON.stringify({ text: chunk, lang }),
+        // Ask for streamed PCM where it can be played as it arrives; the
+        // server answers with buffered mp3 when streaming is switched off.
+        body: JSON.stringify({ text: chunk, lang, ...(canStream() ? { stream: true } : {}) }),
         signal: ac.signal,
       });
       trace?.mark('headers');
       if (res.ok) {
-        const item = await toItem(res, trace);
+        const item = await toItem(res, ac, trace);
+        if (item?.kind === 'stream') streaming = true;
         if (!item) throw new Error('tts empty');
         if (mySession !== speechSession) {
           trace?.set({ status: 'aborted' });
@@ -539,7 +721,8 @@ async function fetchItemUntraced(
       res = null;
     } finally {
       clearTimeout(timer);
-      inflight.delete(ac);
+      // A streamed body is still being read; the player releases it.
+      if (!streaming) inflight.delete(ac);
     }
     if (mySession !== speechSession) {
       trace?.set({ status: 'aborted' });
