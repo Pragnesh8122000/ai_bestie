@@ -128,6 +128,10 @@ export const config = {
     // Voice turns hedge: if no token has arrived this long after starting a
     // model, the next one starts in parallel and the first to answer wins.
     voiceHedgeDelayMs: Math.max(250, Number(process.env.LLM_VOICE_HEDGE_MS) || 2000),
+    // A voice attempt with no first token by then is dropped for the next
+    // candidate (never the last one standing), so an all-hang turn ends in
+    // seconds instead of the 30s stream timeout (audit F-007).
+    voiceFirstTokenDeadlineMs: Math.max(1000, Number(process.env.LLM_VOICE_FIRST_TOKEN_MS) || 6000),
 
     // Secondary: OpenRouter (OpenAI-compatible) — used when Gemini is unavailable
     // (no key) or all its models are rate-limited. OpenRouter has no
@@ -189,6 +193,10 @@ export const config = {
     // Requests allowed to wait for a slot before new ones get 503 + Retry-After.
     maxQueue: Math.max(1, Number(process.env.TTS_MAX_QUEUE) || 8),
     queueTimeoutMs: Math.max(1000, Number(process.env.TTS_QUEUE_TIMEOUT_MS) || 10_000),
+    // Fairness across users (F-001): one user's reply holds at most this many
+    // slots and waiting places, so a long reply cannot starve other listeners.
+    perUserActive: Math.max(1, Number(process.env.TTS_PER_USER_ACTIVE) || 2),
+    perUserQueue: Math.max(1, Number(process.env.TTS_PER_USER_QUEUE) || 4),
     // Answer 503 (and abort the upstream call) if one chunk takes longer than
     // this. The client gives up at 35s overall.
     inferenceTimeoutMs: Math.max(1000, Number(process.env.TTS_INFERENCE_TIMEOUT_MS) || 20_000),

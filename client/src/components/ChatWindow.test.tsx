@@ -110,9 +110,7 @@ afterEach(cleanup);
 
 describe('ChatWindow markdown rendering', () => {
   it('formats an assistant reply instead of printing the syntax', () => {
-    setMessages([
-      { role: 'assistant', content: 'try this:\n\n- walk\n- **call** a friend' },
-    ]);
+    setMessages([{ role: 'assistant', content: 'try this:\n\n- walk\n- **call** a friend' }]);
     render(<ChatWindow />);
 
     expect(document.querySelectorAll('ul li')).toHaveLength(2);

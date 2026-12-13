@@ -2,24 +2,33 @@ import app from './app';
 import { config } from './config';
 import { connectDatabase, disconnectDatabase } from './config/database';
 import { initTts, ttsStatus } from './services/ttsService';
+import { activeStreams, drain } from './utils/drain';
 
 let httpServer: ReturnType<typeof app.listen> | null = null;
 let shuttingDown = false;
 
+// Render waits 30s after SIGTERM by default; leave headroom under it.
+const SHUTDOWN_GRACE_MS = 20_000;
+
 const shutdown = (signal: NodeJS.Signals) => {
   if (shuttingDown) return;
   shuttingDown = true;
-  console.log(`${signal} received. Shutting down cleanly…`);
+  console.log(`${signal} received. Draining ${activeStreams()} reply stream(s)…`);
 
-  const finish = async () => {
+  // Stop accepting connections; idle keep-alive sockets are closed too, and
+  // requests on busy ones get 503 from the draining middleware in app.ts.
+  httpServer?.close();
+  httpServer?.closeIdleConnections?.();
+
+  void drain(SHUTDOWN_GRACE_MS).then(async (interrupted) => {
+    if (interrupted) console.log(`Interrupted ${interrupted} reply stream(s) for restart`);
+    // Let the final "restarting" events flush before the process goes away.
+    await new Promise((resolve) => setTimeout(resolve, 200));
     await disconnectDatabase().catch(() => {});
     process.exit(0);
-  };
+  });
 
-  if (httpServer) httpServer.close(() => void finish());
-  else void finish();
-
-  setTimeout(() => process.exit(0), 5_000).unref();
+  setTimeout(() => process.exit(0), SHUTDOWN_GRACE_MS + 3_000).unref();
 };
 
 process.once('SIGINT', () => shutdown('SIGINT'));

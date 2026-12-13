@@ -7,19 +7,13 @@ import { SpeechChunker } from '../utils/speechChunker';
 import { startVoiceTurn, type VoiceTurnSession, type VoiceTurnTiming } from '../utils/voiceCapture';
 import { createBargeInDetector } from '../utils/bargeIn';
 import { MIN_CALL_MS, trackEvent } from '../utils/productEvents';
+import { voiceCaption } from '../utils/voiceCaption';
 import MessageContent from './MessageContent';
 import VoiceOrb from './VoiceOrb';
 
 interface Props {
   onExit: () => void;
 }
-
-const STATE_LABEL = {
-  idle: 'Ready',
-  listening: 'Listening',
-  thinking: 'Thinking',
-  speaking: 'Speaking',
-} as const;
 
 export default function ImmersiveVoiceMode({ onExit }: Props) {
   const activeConversation = useChatStore((state) => state.activeConversation);
@@ -320,8 +314,18 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
             showGlow
           />
           <p className="sr-only" aria-live="polite">
-            {persona?.name || 'Your bestie'} is {STATE_LABEL[orbState].toLowerCase()}.
+            {persona?.name || 'Your bestie'} is {voiceCaption(orbState, muted).toLowerCase()}.
           </p>
+          {/* Visible caption; the sentence above is what screen readers hear. */}
+          <div className="mt-6 flex flex-col items-center gap-1.5" aria-hidden="true">
+            <p className="font-display text-2xl text-linen">{persona?.name || 'Your bestie'}</p>
+            <p
+              data-testid="voice-state"
+              className="font-mono text-[10px] uppercase tracking-[0.2em] text-linen-dim"
+            >
+              {voiceCaption(orbState, muted)}
+            </p>
+          </div>
           {(notice || chatError) && (
             <p
               role="status"
@@ -359,7 +363,14 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
                   )}
                 </div>
               ))}
-              {streamingContent && <MessageContent content={streamingContent} />}
+              {streamingContent && (
+                <div className="min-w-0">
+                  <p className="mb-1 font-mono text-[9px] uppercase tracking-[0.14em] text-linen-dim">
+                    {persona?.name || 'Bestie'}
+                  </p>
+                  <MessageContent content={streamingContent} />
+                </div>
+              )}
             </div>
           </motion.aside>
         )}

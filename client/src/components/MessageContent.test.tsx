@@ -87,9 +87,7 @@ describe('MessageContent', () => {
   });
 
   it('renders a GFM table', () => {
-    render(
-      <MessageContent content={'| a | b |\n| --- | --- |\n| 1 | 2 |'} />,
-    );
+    render(<MessageContent content={'| a | b |\n| --- | --- |\n| 1 | 2 |'} />);
     expect(document.querySelectorAll('th')).toHaveLength(2);
     expect(document.querySelectorAll('tbody td')).toHaveLength(2);
     expect(text()).not.toContain('---');
@@ -141,9 +139,7 @@ describe('MessageContent', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Copy code' }));
 
     expect(writeText).toHaveBeenCalledWith('npm run dev');
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument());
   });
 
   it('survives a blocked clipboard without throwing', async () => {

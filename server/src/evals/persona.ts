@@ -147,12 +147,15 @@ export interface ScriptResult {
   failures: string[];
 }
 
-export async function runPersonaSuite(spacingMs: number): Promise<{
+export async function runPersonaSuite(
+  spacingMs: number,
+  only?: string[],
+): Promise<{
   results: ScriptResult[];
   passRate: number;
 }> {
   const results: ScriptResult[] = [];
-  for (const script of PERSONA_SCRIPTS) {
+  for (const script of PERSONA_SCRIPTS.filter((x) => !only || only.includes(x.id))) {
     const persona = new Persona({
       userId: new Types.ObjectId(),
       name: script.archetype === 'friend' ? 'Sam' : 'Atlas',

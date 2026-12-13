@@ -1,0 +1,2 @@
+vus,profile,turns,turnsPerMin,httpRps,firstAudioP50,firstAudioP95,firstAudioP99,firstTokenP95,sttP95,ttsFirstReqP95,appOverheadP95,turnErrorRate,userVisibleErrorRate,ttsSkipRate,llmAmplification,ttsAmplification,serverCpuP95,rssMaxMB,eventLoopP99Max,activeStreamsMax,activeTtsMax,mongoInUseMax,hostCpuP95,generatorCpuP95,mockCpuP95,blockedOutbound,file
+25,normal,228,73.5,7.6,2314,3363,3629.3,1605.3,,2116.3,24,0,0,0,1,1,6.8,198,4,5,16,1,18.3,4.9,0.8,0,audit/results/phase6/B4-fair-c16-2026-12-13T14-35-10/step-025vu-normal.json

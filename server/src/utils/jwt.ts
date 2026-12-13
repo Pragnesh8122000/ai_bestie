@@ -2,15 +2,18 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config/index';
 import { Response } from 'express';
 
-export const generateToken = (userId: string): string => {
-  return jwt.sign({ id: userId }, config.jwt.secret, {
+/** `v` is the user's tokenVersion; logout bumps it to revoke old tokens. */
+export const generateToken = (userId: string, version = 0): string => {
+  return jwt.sign({ id: userId, v: version }, config.jwt.secret, {
     expiresIn: config.jwt.expiresIn,
   } as jwt.SignOptions);
 };
 
-export const verifyToken = (token: string): { id: string } | null => {
+export const verifyToken = (token: string): { id: string; v: number } | null => {
   try {
-    return jwt.verify(token, config.jwt.secret) as { id: string };
+    const decoded = jwt.verify(token, config.jwt.secret) as { id: string; v?: number };
+    // Tokens issued before revocation existed carry no version: treat as 0.
+    return { id: decoded.id, v: typeof decoded.v === 'number' ? decoded.v : 0 };
   } catch {
     return null;
   }

@@ -1,0 +1,399 @@
+{
+  "at": "2026-12-13T14:40:30.439Z",
+  "config": {
+    "turns": 20,
+    "modes": [
+      "stream"
+    ],
+    "ratePerMinute": 30,
+    "prebufferMs": 250,
+    "hedgeMs": "default",
+    "fishLatency": "balanced",
+    "fishModel": "s2.1-pro-free"
+  },
+  "budget": {
+    "gate": "stream",
+    "p50": 1300,
+    "p95": 2200,
+    "pass": false
+  },
+  "summary": {
+    "stream": {
+      "turns": 20,
+      "failed": 5,
+      "llmFirstTokenMs": {
+        "p50": 4070,
+        "p95": 35077,
+        "n": 15
+      },
+      "firstChunkMs": {
+        "p50": 4380,
+        "p95": 35733,
+        "n": 15
+      },
+      "firstChunkChars": {
+        "p50": 42,
+        "p95": 79,
+        "n": 15
+      },
+      "ttsFirstByteMs": {
+        "p50": 421,
+        "p95": 642,
+        "n": 15
+      },
+      "ttsDoneMs": {
+        "p50": 1485,
+        "p95": 2885,
+        "n": 15
+      },
+      "firstAudioMs": {
+        "p50": 4908,
+        "p95": 36187,
+        "n": 15
+      },
+      "underrunTotalMsByPrebuffer": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      },
+      "turnsWithUnderrunByPrebuffer": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    }
+  },
+  "turns": [
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "llmFirstTokenMs": 848,
+      "firstChunkMs": 850,
+      "firstChunkChars": 42,
+      "ttsFirstByteMs": 557,
+      "ttsDoneMs": 1819,
+      "firstAudioMs": 1410,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 8365,
+      "firstChunkMs": 8513,
+      "firstChunkChars": 19,
+      "ttsFirstByteMs": 425,
+      "ttsDoneMs": 1004,
+      "firstAudioMs": 8952,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 8651,
+      "firstChunkMs": 8754,
+      "firstChunkChars": 23,
+      "ttsFirstByteMs": 421,
+      "ttsDoneMs": 982,
+      "firstAudioMs": 9179,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 2995,
+      "firstChunkMs": 3139,
+      "firstChunkChars": 21,
+      "ttsFirstByteMs": 352,
+      "ttsDoneMs": 899,
+      "firstAudioMs": 3496,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 4034,
+      "firstChunkMs": 4198,
+      "firstChunkChars": 29,
+      "ttsFirstByteMs": 443,
+      "ttsDoneMs": 1155,
+      "firstAudioMs": 4643,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 3049,
+      "firstChunkMs": 4264,
+      "firstChunkChars": 69,
+      "ttsFirstByteMs": 642,
+      "ttsDoneMs": 1910,
+      "firstAudioMs": 4908,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 10102,
+      "firstChunkMs": 10611,
+      "firstChunkChars": 50,
+      "ttsFirstByteMs": 594,
+      "ttsDoneMs": 1779,
+      "firstAudioMs": 11207,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 11471,
+      "firstChunkMs": 11983,
+      "firstChunkChars": 73,
+      "ttsFirstByteMs": 378,
+      "ttsDoneMs": 2885,
+      "firstAudioMs": 12365,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 3488,
+      "firstChunkMs": 4380,
+      "firstChunkChars": 48,
+      "ttsFirstByteMs": 364,
+      "ttsDoneMs": 1807,
+      "firstAudioMs": 4745,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 2854,
+      "firstChunkMs": 2970,
+      "firstChunkChars": 26,
+      "ttsFirstByteMs": 377,
+      "ttsDoneMs": 1085,
+      "firstAudioMs": 3350,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": false,
+      "error": "LlmProviderError"
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 9980,
+      "firstChunkMs": 10700,
+      "firstChunkChars": 46,
+      "ttsFirstByteMs": 383,
+      "ttsDoneMs": 1683,
+      "firstAudioMs": 11086,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 2844,
+      "firstChunkMs": 3515,
+      "firstChunkChars": 47,
+      "ttsFirstByteMs": 342,
+      "ttsDoneMs": 1485,
+      "firstAudioMs": 3857,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 7074,
+      "firstChunkMs": 7162,
+      "firstChunkChars": 15,
+      "ttsFirstByteMs": 349,
+      "ttsDoneMs": 830,
+      "firstAudioMs": 7516,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": false,
+      "error": "LlmProviderError"
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 4070,
+      "firstChunkMs": 4251,
+      "firstChunkChars": 23,
+      "ttsFirstByteMs": 526,
+      "ttsDoneMs": 1146,
+      "firstAudioMs": 4779,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": false,
+      "error": "LlmProviderError"
+    },
+    {
+      "mode": "stream",
+      "ok": false,
+      "error": "LlmProviderError"
+    },
+    {
+      "mode": "stream",
+      "ok": false,
+      "error": "LlmProviderError"
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "llmFirstTokenMs": 35077,
+      "firstChunkMs": 35733,
+      "firstChunkChars": 79,
+      "ttsFirstByteMs": 449,
+      "ttsDoneMs": 2840,
+      "firstAudioMs": 36187,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    }
+  ]
+}

@@ -2,7 +2,9 @@ import { Router } from 'express';
 import { ZodError } from 'zod';
 import passport from 'passport';
 import { User } from '../models/User';
-import { generateToken, setTokenCookie, clearTokenCookie } from '../utils/jwt';
+import mongoose from 'mongoose';
+import { generateToken, setTokenCookie, clearTokenCookie, verifyToken } from '../utils/jwt';
+import { revokeSessions } from '../utils/session';
 import { catchAsync, AppError } from '../utils/errors';
 import { authRateLimiter, requireAuth } from '../middleware/auth';
 import { registerSchema, loginSchema, googleLoginSchema } from '../validations/auth';
@@ -52,7 +54,7 @@ router.post(
       authProviders: ['password'],
     });
 
-    const token = generateToken(user.id);
+    const token = generateToken(user.id, user.tokenVersion ?? 0);
     setTokenCookie(res, token);
 
     res.status(201).json({
@@ -89,7 +91,7 @@ router.post(
         return next(new AppError(info?.message || 'Authentication failed', 401));
       }
 
-      const token = generateToken(user.id);
+      const token = generateToken(user.id, user.tokenVersion ?? 0);
       setTokenCookie(res, token);
 
       res.json({
@@ -125,7 +127,7 @@ router.post(
     }
 
     const user = await authenticateGoogleCredential(input.credential);
-    const token = generateToken(user.id);
+    const token = generateToken(user.id, user.tokenVersion ?? 0);
     setTokenCookie(res, token);
 
     res.json({
@@ -139,7 +141,11 @@ router.post(
 router.post(
   '/logout',
   authRateLimiter,
-  catchAsync(async (_req, res) => {
+  catchAsync(async (req, res) => {
+    // Revoke the token server-side too, not just the cookie (F-014). An
+    // invalid or missing token still logs out locally.
+    const decoded = req.cookies?.token ? verifyToken(req.cookies.token) : null;
+    if (decoded && mongoose.isValidObjectId(decoded.id)) await revokeSessions(decoded.id);
     clearTokenCookie(res);
     res.json({ success: true, message: 'Logged out successfully' });
   }),

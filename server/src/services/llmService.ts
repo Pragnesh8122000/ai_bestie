@@ -49,7 +49,16 @@ interface Provider {
 }
 
 type FailureKind =
-  'rate-limit' | 'overloaded' | 'model-unavailable' | 'auth' | 'network' | 'upstream';
+  | 'rate-limit'
+  | 'overloaded'
+  | 'model-unavailable'
+  | 'auth'
+  | 'network'
+  | 'upstream'
+  // 200 OK but no token at all (empty or unparseable stream): a silent reply.
+  | 'empty'
+  // Voice only: no first token before the per-attempt deadline.
+  | 'timeout';
 
 interface AttemptFailure {
   provider: string;
@@ -196,7 +205,12 @@ function providerError(failures: AttemptFailure[]): LlmProviderError {
   }
   if (
     failures.length > 0 &&
-    failures.every((failure) => failure.kind === 'rate-limit' || failure.kind === 'overloaded')
+    failures.every(
+      (failure) =>
+        failure.kind === 'rate-limit' ||
+        failure.kind === 'overloaded' ||
+        failure.kind === 'timeout',
+    )
   ) {
     return new LlmProviderError(
       'LLM_BUSY',
@@ -274,8 +288,16 @@ async function openStream(
  * Tries Gemini first, then OpenRouter; within each, tries its model list.
  */
 export async function streamChat(options: StreamOptions): Promise<string> {
-  const { systemPrompt, messages, maxTokens = 1024, onToken, onEnd, signal, latencyMode, onProvider } =
-    options;
+  const {
+    systemPrompt,
+    messages,
+    maxTokens = 1024,
+    onToken,
+    onEnd,
+    signal,
+    latencyMode,
+    onProvider,
+  } = options;
 
   const providers = buildProviders(latencyMode);
   if (providers.length === 0) {
@@ -315,7 +337,18 @@ export async function streamChat(options: StreamOptions): Promise<string> {
       );
       if (ok && response) {
         onProvider?.({ provider: provider.name, model, failedAttempts: failures.length });
-        return consumeStream(response, onToken, onEnd, signal);
+        // onEnd only for a real answer: an empty one falls through to the next model.
+        const text = await consumeStream(
+          response,
+          onToken,
+          (full) => {
+            if (full.trim()) onEnd?.(full);
+          },
+          signal,
+        );
+        if (text.trim() || signal?.aborted) return text;
+        failures.push({ provider: provider.name, model, status: 200, kind: 'empty' });
+        continue;
       }
       failures.push(recordFailure(provider.name, model, status, error, response));
       // Only auth errors are truly provider-wide. A 400/404 is usually
@@ -355,8 +388,9 @@ const MAX_HEDGED_IN_FLIGHT = 2;
  * waiting on one model we hedge: start the first candidate, and if it has
  * produced no token after `voiceHedgeDelayMs` (or fails), start the next one
  * alongside it. The first request to yield a token wins and the others are
- * aborted. Nothing is cut off on a timer, so a slow-but-working model still
- * answers when every candidate is slow.
+ * aborted. A model with no token after `voiceFirstTokenDeadlineMs` is
+ * aborted only while untried candidates remain, so the last ones still get to
+ * answer when every candidate is slow; an empty completion counts as a failure.
  */
 function streamChatHedged(
   providers: Provider[],
@@ -422,6 +456,16 @@ function streamChatHedged(
       const controller = new AbortController();
       inFlight.add(controller);
       started++;
+      let gotToken = false;
+      let deadlineHit = false;
+      let emptyAnswer = false;
+      // Give up on a model with no first token by the deadline, but only while
+      // another candidate is left to try: the last ones are never cut off.
+      const deadline = setTimeout(() => {
+        if (gotToken || winner || settled || next >= candidates.length) return;
+        deadlineHit = true;
+        controller.abort();
+      }, config.llm.voiceFirstTokenDeadlineMs);
       const claim = () => {
         if (winner) return winner === controller;
         winner = controller;
@@ -448,6 +492,7 @@ function streamChatHedged(
           1,
         );
         if (!ok || !response) {
+          clearTimeout(deadline);
           inFlight.delete(controller);
           if (winner || settled) return;
           failures.push(recordFailure(provider.name, model, status, error, response));
@@ -458,20 +503,37 @@ function streamChatHedged(
         const text = await consumeStream(
           response,
           (token) => {
+            gotToken = true;
+            clearTimeout(deadline);
             if (claim()) onToken?.(token);
           },
           (fullText) => {
-            // A stream that ended without any token still counts as an answer.
+            // No token at all is a silent reply, not an answer: try another model.
+            if (!fullText.trim()) {
+              emptyAnswer = true;
+              return;
+            }
             if (claim()) onEnd?.(fullText);
           },
           controller.signal,
         );
+        clearTimeout(deadline);
         inFlight.delete(controller);
         if (winner === controller) finish(() => resolve(text));
+        else if (emptyAnswer && !winner && !settled) {
+          failures.push({ provider: provider.name, model, status: 200, kind: 'empty' });
+          launchNext();
+          failIfExhausted();
+        }
       } catch (error) {
+        clearTimeout(deadline);
         inFlight.delete(controller);
         if (winner === controller) {
           finish(() => reject(error));
+        } else if (deadlineHit && !winner && !settled) {
+          failures.push({ provider: provider.name, model, status: 0, kind: 'timeout' });
+          launchNext();
+          failIfExhausted();
         } else if (!controller.signal.aborted && !winner) {
           // A stream that broke before its first token is just another failure.
           failures.push({ provider: provider.name, model, status: 0, kind: 'network' });

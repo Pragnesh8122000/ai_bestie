@@ -12,7 +12,11 @@
  *    (backpressure — the client retries once, then skips the chunk);
  *  - drops a waiting job the moment its AbortSignal fires (client
  *    disconnected / reply superseded), so it is never sent upstream;
- *  - gives up on a job that has waited longer than `queueTimeoutMs`.
+ *  - gives up on a job that has waited longer than `queueTimeoutMs`;
+ *  - is fair across users (audit F-001): a job carrying a `key` (the user id)
+ *    runs at most `perKeyActive` at once and has at most `perKeyQueue`
+ *    waiting, and a free slot goes to the waiting user with the fewest jobs
+ *    running (oldest first on ties), so one long reply cannot starve others.
  *
  * A job that has started holds its slot until the underlying promise settles,
  * even if the caller stopped waiting, so the concurrency bound is always
@@ -48,6 +52,7 @@ export interface TtsQueueStats {
 }
 
 interface Waiter {
+  key?: string;
   start: () => void;
   fail: (error: Error) => void;
 }
@@ -55,12 +60,23 @@ interface Waiter {
 export class TtsQueue {
   private active = 0;
   private readonly waiting: Waiter[] = [];
+  private readonly activeByKey = new Map<string, number>();
 
   constructor(
     private readonly concurrency: number,
     private readonly maxQueue: number,
     private readonly queueTimeoutMs: number,
+    private readonly perKeyActive = Infinity,
+    private readonly perKeyQueue = Infinity,
   ) {}
+
+  private keyActive(key?: string): number {
+    return key === undefined ? 0 : (this.activeByKey.get(key) ?? 0);
+  }
+
+  private canStart(key?: string): boolean {
+    return this.active < this.concurrency && this.keyActive(key) < this.perKeyActive;
+  }
 
   stats(): TtsQueueStats {
     return {
@@ -78,9 +94,9 @@ export class TtsQueue {
    */
   run<T>(
     task: () => Promise<T>,
-    opts: { signal?: AbortSignal; onStart?: (waitMs: number) => void } = {},
+    opts: { signal?: AbortSignal; onStart?: (waitMs: number) => void; key?: string } = {},
   ): Promise<{ value: T; waitMs: number }> {
-    const { signal, onStart } = opts;
+    const { signal, onStart, key } = opts;
     if (signal?.aborted) return Promise.reject(new TtsCancelledError());
     const enqueuedAt = Date.now();
 
@@ -94,6 +110,7 @@ export class TtsQueue {
       const execute = () => {
         cleanup();
         this.active++;
+        if (key !== undefined) this.activeByKey.set(key, this.keyActive(key) + 1);
         const waitMs = Date.now() - enqueuedAt;
         onStart?.(waitMs);
         let result: Promise<T>;
@@ -106,10 +123,16 @@ export class TtsQueue {
           .then((value) => resolve({ value, waitMs }), reject)
           .finally(() => {
             this.active--;
+            if (key !== undefined) {
+              const left = this.keyActive(key) - 1;
+              if (left > 0) this.activeByKey.set(key, left);
+              else this.activeByKey.delete(key);
+            }
             this.next();
           });
       };
       const waiter: Waiter = {
+        key,
         start: execute,
         fail: (error) => {
           cleanup();
@@ -123,11 +146,13 @@ export class TtsQueue {
       };
       const onAbort = () => remove(new TtsCancelledError());
 
-      if (this.active < this.concurrency && this.waiting.length === 0) {
+      // Start now if a slot is free and no eligible job is waiting ahead.
+      if (this.canStart(key) && !this.waiting.some((w) => this.canStart(w.key))) {
         execute();
         return;
       }
-      if (this.waiting.length >= this.maxQueue) {
+      const keyWaiting = key === undefined ? 0 : this.waiting.filter((w) => w.key === key).length;
+      if (this.waiting.length >= this.maxQueue || keyWaiting >= this.perKeyQueue) {
         reject(new TtsBusyError());
         return;
       }
@@ -138,8 +163,19 @@ export class TtsQueue {
   }
 
   private next(): void {
-    while (this.active < this.concurrency && this.waiting.length) {
-      this.waiting.shift()!.start();
+    while (this.active < this.concurrency) {
+      // The eligible waiter whose user has the fewest jobs running; the
+      // queue is in arrival order, so ties go to the oldest.
+      let pick = -1;
+      for (let i = 0; i < this.waiting.length; i++) {
+        const w = this.waiting[i];
+        if (!this.canStart(w.key)) continue;
+        if (pick === -1 || this.keyActive(w.key) < this.keyActive(this.waiting[pick].key)) {
+          pick = i;
+        }
+      }
+      if (pick === -1) return;
+      this.waiting.splice(pick, 1)[0].start();
     }
   }
 }

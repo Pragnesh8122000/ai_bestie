@@ -8,6 +8,7 @@ import { LlmProviderError, streamChat, type ProviderInfo } from './llmService';
 import { logMetric } from '../utils/metricsLog';
 import { formatIst } from '../utils/time';
 import { deriveTitle } from '../utils/conversationTitle';
+import { trackStream } from '../utils/drain';
 
 export { deriveTitle };
 
@@ -176,8 +177,15 @@ export async function handleChatStream(
   const ac = new AbortController();
   const timeout = setTimeout(() => ac.abort(), STREAM_TIMEOUT_MS);
   let clientClosed = false;
+  let restarting = false;
   res.on('close', () => {
     clientClosed = true;
+    ac.abort();
+  });
+  // A deploy waits for this reply; past the grace period it is interrupted
+  // with a clear "restarting" error instead of a cut socket (F-013).
+  const untrack = trackStream(() => {
+    restarting = true;
     ac.abort();
   });
   // Heartbeat keeps proxies/CDNs from dropping the idle stream during the
@@ -195,7 +203,7 @@ export async function handleChatStream(
   let tokenChunks = 0;
   let replyChars = 0;
   let provider = null as ProviderInfo | null;
-  let outcome: 'ok' | 'client_closed' | 'timeout' | 'error' = 'ok';
+  let outcome: 'ok' | 'client_closed' | 'timeout' | 'restarting' | 'error' = 'ok';
   let errorCode: string | undefined;
   let failureSummary: string | undefined;
 
@@ -262,6 +270,11 @@ export async function handleChatStream(
     if (clientClosed) {
       // Client is gone — nothing to send; the user message is already persisted.
       outcome = 'client_closed';
+    } else if (restarting) {
+      outcome = 'restarting';
+      write(
+        `data: ${JSON.stringify({ type: 'error', code: 'SERVER_RESTARTING', message: 'Restarting for an update. Please try again in a moment.' })}\n\n`,
+      );
     } else if (aborted) {
       // Timed out (client still connected) — surface a friendly error.
       outcome = 'timeout';
@@ -326,6 +339,7 @@ export async function handleChatStream(
       tokenChunks,
     });
     clearInterval(heartbeat);
+    untrack();
     if (!res.writableEnded) {
       try {
         res.end();

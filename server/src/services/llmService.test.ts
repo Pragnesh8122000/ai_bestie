@@ -7,6 +7,7 @@ const configMock = vi.hoisted(() => ({
     geminiFallbackModels: [] as string[],
     geminiVoiceModels: ['gemini-voice-lite'] as string[],
     voiceHedgeDelayMs: 2000,
+    voiceFirstTokenDeadlineMs: 6000,
     openrouterApiKey: 'openrouter-key',
     openrouterModel: 'openrouter/free',
     openrouterFallbackModels: [] as string[],
@@ -153,7 +154,10 @@ describe('LLM provider recovery', () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.useFakeTimers();
 
-    const result = streamChat({ systemPrompt: 'system', messages: [{ role: 'user', content: 'hi' }] });
+    const result = streamChat({
+      systemPrompt: 'system',
+      messages: [{ role: 'user', content: 'hi' }],
+    });
     await vi.runAllTimersAsync();
     await expect(result).resolves.toBe('ok');
 
@@ -248,7 +252,7 @@ describe('LLM provider recovery', () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
-    it('keeps waiting on a slow model rather than failing the turn', async () => {
+    it('never cuts off the last candidates: a slow answer still wins', async () => {
       const { fetchMock, release, aborted } = controllableFetch();
       vi.stubGlobal('fetch', fetchMock);
 
@@ -258,10 +262,81 @@ describe('LLM provider recovery', () => {
         latencyMode: true,
       });
 
-      await vi.advanceTimersByTimeAsync(12_000);
-      release('lite-a', sse('slow but fine'));
+      // lite-a hits its first-token deadline at 6s and router-c takes its slot;
+      // after that nothing is left to try, so lite-b and router-c just wait.
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(fetchMock.mock.calls.map(requestedModel)).toEqual(['lite-a', 'lite-b', 'router-c']);
+      release('lite-b', sse('slow but fine'));
       await expect(result).resolves.toBe('slow but fine');
-      expect(aborted).toEqual(['lite-b']);
+      expect(aborted.sort()).toEqual(['lite-a', 'router-c']);
+    });
+
+    it('drops a model with no first token by the deadline for the next candidate (F-007)', async () => {
+      const { fetchMock, release, aborted } = controllableFetch();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const result = streamChat({
+        systemPrompt: 'system',
+        messages: [{ role: 'user', content: 'hi' }],
+        latencyMode: true,
+      });
+
+      await vi.advanceTimersByTimeAsync(5999);
+      expect(aborted).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(aborted).toEqual(['lite-a']);
+      expect(fetchMock.mock.calls.map(requestedModel)).toEqual(['lite-a', 'lite-b', 'router-c']);
+
+      release('router-c', sse('router answered'));
+      await expect(result).resolves.toBe('router answered');
+    });
+
+    it('treats an empty stream as a failure and tries the next model (F-009)', async () => {
+      const empty = () =>
+        new Response('data: [DONE]\n\n', {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(empty())
+        .mockResolvedValueOnce(sse('real words'));
+      vi.stubGlobal('fetch', fetchMock);
+      const onEnd = vi.fn();
+
+      const result = streamChat({
+        systemPrompt: 'system',
+        messages: [{ role: 'user', content: 'hi' }],
+        latencyMode: true,
+        onEnd,
+      });
+      await vi.runAllTimersAsync();
+      await expect(result).resolves.toBe('real words');
+      expect(onEnd).toHaveBeenCalledTimes(1);
+      expect(onEnd).toHaveBeenCalledWith('real words');
+    });
+
+    it('reports an error instead of silence when every model answers empty', async () => {
+      const empty = () =>
+        new Response('data: {not json}\n\n', {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => empty()),
+      );
+
+      const result = streamChat({
+        systemPrompt: 'system',
+        messages: [{ role: 'user', content: 'hi' }],
+        latencyMode: true,
+      });
+      const caught = result.catch((error) => error);
+      await vi.runAllTimersAsync();
+      const error = await caught;
+      expect(error).toBeInstanceOf(LlmProviderError);
+      expect(error.internalSummary).toMatch(/empty:3/);
     });
 
     it('starts the next model immediately when one fails', async () => {
@@ -324,6 +399,26 @@ describe('LLM provider recovery', () => {
       expect(error.name).toBe('AbortError');
       expect(aborted.sort()).toEqual(['lite-a', 'lite-b']);
     });
+  });
+
+  it('falls through an empty text-chat completion to the next model (F-009)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response('data: [DONE]\n\n', {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        }),
+      )
+      .mockResolvedValueOnce(sse('second model'));
+    vi.stubGlobal('fetch', fetchMock);
+    const onEnd = vi.fn();
+
+    await expect(
+      streamChat({ systemPrompt: 'system', messages: [{ role: 'user', content: 'hi' }], onEnd }),
+    ).resolves.toBe('second model');
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(onEnd).toHaveBeenCalledWith('second model');
   });
 
   it('summarizes overload and rate limits without exposing provider payloads', async () => {

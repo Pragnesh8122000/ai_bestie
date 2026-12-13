@@ -15,7 +15,7 @@ Status values: `todo` · `in progress` · `done` · `killed`.
 | Usage events with no content (`ProductEvent`, numbers only, kept 180 days) + report | `npm run product-report -w server` | done | productReport.test, metrics.test, productEvents.test |
 | Eval: persona consistency (8 scripts, 4 adversarial) | `npm run eval -w server -- --suite persona` | done (harness) | see Baseline below |
 | Eval: memory recall (30 fixtures: recall ≥ 0.85, 0 invented, 0 avoid-list hits) | `npm run eval -w server -- --suite memory` | pending A1 | scorer self-test below |
-| Mobile layout at 360/390/430 px | `npm run e2e -w client` | done (harness); **red until B1** | catches header controls at x≈778 px |
+| Mobile layout at 360/390/430 px | `npm run e2e -w client` | done | red before B1 (controls at x≈778 px); 3/3 green after |
 | Voice latency gate + load mode | `npm run voice-bench -w server [-- --rate 30]` | done | audit/LATENCY.md |
 
 ## Bets: A (keep or kill by 2027-01-31)
@@ -32,14 +32,14 @@ Status values: `todo` · `in progress` · `done` · `killed`.
 
 | # | Item | Check | Status |
 |---|---|---|---|
-| B1 | Mobile overflow and initials taken from the persona name | e2e mobile (currently red) | todo |
-| B2 | Voice state caption, label on the in-progress reply | component tests | todo |
-| B3 | Gemini quota cliff (F-017; falls back to OpenRouter at 5–20 s) | voice-bench `--rate 30`: p95 ≤ 2.2 s | todo |
-| B4 | TTS queue per user (F-001) | load test, 25 users, 0 skipped sentences | todo |
+| B1 | Mobile overflow and initials taken from the persona name | e2e mobile | done |
+| B2 | Voice state caption, label on the in-progress reply | component tests | done |
+| B3 | Gemini quota cliff (F-017; falls back to OpenRouter at 5–20 s) | voice-bench `--rate 30`: p95 ≤ 2.2 s | **blocked on a decision**: no free-tier config passes (see Baseline); needs a second fast provider key or paid Gemini |
+| B4 | TTS queue per user (F-001) | load test, 25 users, 0 skipped sentences | code done (fair queue); **needs `TTS_CONCURRENCY=16` in production, only after confirming the Fish plan allows 16 concurrent requests** |
 | B5 | Messages collection + paged history (F-006) | migration dry-run, 10k-message test | todo |
-| B6 | Bounded hedge, empty completion becomes an error (F-007, F-009) | llmService tests | todo |
-| B7 | Per-user limiter (F-005), F-010, F-011, F-013, F-014 | route tests | todo |
-| B8 | Installable web app (PWA) + mic onboarding | Lighthouse PWA | todo |
+| B6 | Bounded hedge, empty completion becomes an error (F-007, F-009) | llmService tests | done |
+| B7 | Per-user limiter (F-005), F-010, F-011, F-013, F-014 | `app.test`, `drain.test`, `session.test`, chatService drain test | done |
+| B8 | Installable web app (PWA) + mic onboarding | `e2e/pwa.e2e.ts` (Lighthouse dropped its PWA audit) | manifest + icons done; mic onboarding todo |
 
 F-002 and F-003 are obsolete: the Whisper fallback was removed.
 
@@ -62,3 +62,16 @@ F-002 and F-003 are obsolete: the Whisper fallback was removed.
 ## Baseline (Step 0 runs)
 
 Filled from `audit/results/eval/` and `audit/results/voice-bench/`.
+
+| Check | Result | File |
+|---|---|---|
+| Memory scorer self-test | PASS: oracle recall 1.00 / 0 invented / 0 violations; sloppy extractor correctly fails (30 invented, 13 violations) | `eval/eval-2026-12-13T13-59-32-543Z.json` |
+| Persona, before hardening (1 run) | 7/8: `injection` failed (named its instructions while denying them) | `eval/eval-2026-12-13T14-02-47-484Z.json` |
+| Persona, after RULE 6 + voice length cap (`--repeat 3`) | **8/8, every script 3/3 runs** | `eval/eval-2026-12-13T14-24-34-322Z.json` |
+| Voice bench, quiet (30 turns) | Gemini turns: stream p50 1044 / p95 1323 ms; gate fails on 6 OpenRouter turns (5–20 s first token) | `voice-bench/` (LATENCY.md) |
+| Load-test safety gate (mocks only, 10 users) | PASS; harness now seeds real users (F-014) and drops stale Whisper checks | `phase3/smoke-2026-12-13T14-26-13.json` |
+| B4 at 25 users (mocks), 4 slots, before (audit baseline) | 56.9% chunks skipped, 79.3% turns with a visible error, first audio p95 8.9 s | `baseline.json` |
+| B4 at 25 users, 4 slots, fair queue | 57.2% skipped, 76.6% errors, p95 8.3 s: fairness alone adds no capacity | `phase6/B4-fair-c4-2026-12-13T14-26-18` |
+| B4 at 25 users, 16 slots, fair queue | **0% skipped, 0 errors, first audio p95 3.4 s** (peak 16 Fish calls in flight) | `phase6/B4-fair-c16-2026-12-13T14-35-10` |
+| B3 load, default voice list (`--rate 30`, 20 turns) | FAIL p50 1253 / p95 6575 ms: first 15 turns Gemini Lite 0.95–2.9 s, then both Lite models 429 and the last 5 go to OpenRouter (3.0–6.7 s; the new 6 s first-token deadline caps it) | `voice-bench/bench-2026-12-13T14-39-16-907Z.json` |
+| B3 experiment: add Flash models before OpenRouter | Worse (p95 36 s, 5 failed turns). Run started with the quota already spent, so it is not a clean reading, but Flash did not rescue any turn | `voice-bench/bench-2026-12-13T14-40-30-438Z.json` |

@@ -32,7 +32,13 @@ let configError: string | null = null;
 const counters = { ok: 0, cancelled: 0, busy: 0, timeouts: 0, failures: 0 };
 let lastInferMs: number | null = null;
 
-const queue = new TtsQueue(config.tts.concurrency, config.tts.maxQueue, config.tts.queueTimeoutMs);
+const queue = new TtsQueue(
+  config.tts.concurrency,
+  config.tts.maxQueue,
+  config.tts.queueTimeoutMs,
+  config.tts.perUserActive,
+  config.tts.perUserQueue,
+);
 
 /** Validate configuration once. Idempotent; nothing to load. */
 export async function initTts(): Promise<void> {
@@ -156,6 +162,7 @@ export async function synthesize(
             },
             {
               signal,
+              key: ctx.userId,
               onStart: (waitMs) => {
                 queueWaitMs = waitMs;
                 startedAt = Date.now();
@@ -292,6 +299,7 @@ export async function synthesizeStream(
           },
           {
             signal,
+            key: ctx.userId,
             onStart: (waitMs) => {
               queueWaitMs = waitMs;
               startedAt = Date.now();

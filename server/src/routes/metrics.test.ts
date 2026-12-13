@@ -1,4 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+// Route tests sign tokens for users that exist in no database.
+vi.mock('../utils/session', () => ({
+  isSessionValid: async () => true,
+  revokeSessions: async () => {},
+}));
 import request from 'supertest';
 vi.mock('../services/productEvents', () => ({ recordEvent: vi.fn() }));
 

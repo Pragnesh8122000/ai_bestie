@@ -3,7 +3,10 @@ import { config } from './index';
 
 export const connectDatabase = async (): Promise<void> => {
   try {
-    const conn = await mongoose.connect(config.mongodb.uri);
+    const conn = await mongoose.connect(config.mongodb.uri, {
+      // Fail fast instead of hanging requests for 30s when Mongo is down (F-010).
+      serverSelectionTimeoutMS: 5000,
+    });
     console.log(`MongoDB connected: ${conn.connection.host}`);
   } catch {
     throw new Error('Could not connect to MongoDB. Check MONGODB_URI and network access.');

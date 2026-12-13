@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -12,7 +13,8 @@ import personaRoutes from './routes/personas';
 import conversationRoutes from './routes/conversations';
 import ttsRoutes from './routes/tts';
 import metricsRoutes from './routes/metrics';
-import { apiRateLimiter } from './middleware/auth';
+import { apiRateLimiter, optionalAuth } from './middleware/auth';
+import { isDraining } from './utils/drain';
 
 // Initialize Passport strategies
 import './config/passport';
@@ -50,6 +52,19 @@ app.use(
     credentials: true,
   }),
 );
+// During a deploy drain, refuse new work on still-open keep-alive sockets
+// so the client retries against the new instance (F-013).
+app.use((_req, res, next) => {
+  if (!isDraining()) return next();
+  res.set('Connection', 'close').set('Retry-After', '2');
+  res
+    .status(503)
+    .json({
+      success: false,
+      message: 'Restarting for an update. Please try again.',
+      code: 'SERVER_RESTARTING',
+    });
+});
 app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
 app.use(passport.initialize());
@@ -61,8 +76,19 @@ const publicDir = path.resolve(__dirname, '../public/avatars');
 app.use('/avatars', express.static(publicDir));
 
 // Health check (before the global /api limiter so it's not rate-limited)
+// /api/health is Render's liveness probe (render.yaml healthCheckPath): it
+// stays 200 so a Mongo blip does not make Render restart or block deploys,
+// but reports the DB state. /api/health/ready is for uptime monitors: 503
+// while MongoDB is unreachable, so an outage is not shown green (F-010).
+const dbState = () => (mongoose.connection.readyState === 1 ? 'ok' : 'down');
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+  res.json({ status: 'ok', db: dbState(), timestamp: new Date().toISOString() });
+});
+app.get('/api/health/ready', (_req, res) => {
+  const db = dbState();
+  res
+    .status(db === 'ok' ? 200 : 503)
+    .json({ status: db === 'ok' ? 'ok' : 'degraded', db, timestamp: new Date().toISOString() });
 });
 
 // TTS endpoint is mounted before the global /api rate limiter: a voice reply
@@ -73,7 +99,9 @@ app.use('/api/metrics', metricsRoutes);
 
 // Generic limiter for /api routes. Generation is explicitly skipped and has
 // one authoritative per-user limiter inside the conversation router.
-app.use('/api', apiRateLimiter);
+// Identify the user (if signed in) first, so the limiter keys on the user,
+// not on an IP that many users can share (audit F-005).
+app.use('/api', optionalAuth, apiRateLimiter);
 
 // API routes
 app.use('/api/auth', authRoutes);

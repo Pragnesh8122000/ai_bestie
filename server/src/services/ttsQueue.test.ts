@@ -119,4 +119,58 @@ describe('TtsQueue', () => {
     await Promise.all(jobs);
     expect(peak).toBe(2);
   });
+
+  describe('fairness across users (F-001)', () => {
+    it('caps one user at perKeyActive running, leaving slots for others', async () => {
+      const q = new TtsQueue(4, 16, 10_000, 2, 8);
+      const started: string[] = [];
+      const holds = Array.from({ length: 6 }, () => deferred());
+      holds
+        .slice(0, 5)
+        .forEach((h, i) => void q.run(() => (started.push(`a${i}`), h.promise), { key: 'A' }));
+      void q.run(() => (started.push('b0'), holds[5].promise), { key: 'B' });
+      await tick();
+      // A holds 2 of 4 slots even though it asked first and for more.
+      expect(started).toEqual(['a0', 'a1', 'b0']);
+      expect(q.stats()).toMatchObject({ active: 3, queued: 3 });
+      holds.forEach((h) => h.resolve('x'));
+    });
+
+    it('hands a freed slot to the user with the fewest jobs running', async () => {
+      const q = new TtsQueue(2, 16, 10_000, 2, 8);
+      const started: string[] = [];
+      const a0 = deferred();
+      const a1 = deferred();
+      const rest = deferred();
+      void q.run(() => (started.push('a0'), a0.promise), { key: 'A' });
+      void q.run(() => (started.push('a1'), a1.promise), { key: 'A' });
+      void q.run(() => (started.push('a2'), rest.promise), { key: 'A' }); // waits first
+      void q.run(() => (started.push('b0'), rest.promise), { key: 'B' }); // waits second
+      await tick();
+      a0.resolve('x');
+      await tick();
+      await tick();
+      // B (0 running) jumps ahead of A's older waiting job (1 running).
+      expect(started).toEqual(['a0', 'a1', 'b0']);
+      a1.resolve('x');
+      await tick();
+      await tick();
+      expect(started).toEqual(['a0', 'a1', 'b0', 'a2']);
+      rest.resolve('x');
+    });
+
+    it('rejects a flooding user at perKeyQueue without blocking anyone else', async () => {
+      const q = new TtsQueue(1, 8, 10_000, 1, 2);
+      const hold = deferred();
+      void q.run(() => hold.promise, { key: 'A' });
+      void q.run(() => Promise.resolve('x'), { key: 'A' }).catch(() => {});
+      void q.run(() => Promise.resolve('x'), { key: 'A' }).catch(() => {});
+      await expect(q.run(() => Promise.resolve('x'), { key: 'A' })).rejects.toBeInstanceOf(
+        TtsBusyError,
+      );
+      const b = q.run(() => Promise.resolve('B'), { key: 'B' });
+      hold.resolve('done');
+      expect((await b).value).toBe('B');
+    });
+  });
 });

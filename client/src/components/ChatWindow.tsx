@@ -16,14 +16,20 @@ const STATUS_LABEL: Record<'idle' | 'thinking' | 'speaking' | 'listening', strin
 };
 
 const SUGGESTED_PROMPTS = [
-  "What should I do tonight?",
+  'What should I do tonight?',
   "I'm feeling stuck...",
-  "Tell me something fun",
+  'Tell me something fun',
 ];
 
 export default function ChatWindow() {
-  const { activeConversation, avatarState, isStreaming, streamingContent, sendMessage, isLoadingConversation } =
-    useChatStore();
+  const {
+    activeConversation,
+    avatarState,
+    isStreaming,
+    streamingContent,
+    sendMessage,
+    isLoadingConversation,
+  } = useChatStore();
   const { personas, archetypes, fetchArchetypes } = usePersonaStore();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 

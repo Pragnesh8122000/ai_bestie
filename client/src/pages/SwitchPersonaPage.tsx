@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useChatStore } from '../stores/chatStore';
 import { usePersonaStore } from '../stores/personaStore';
 import { getArchetypeDisplayName } from '../utils/persona';
+import PersonaAvatar from '../components/PersonaAvatar';
 
 export default function SwitchPersonaPage() {
   const navigate = useNavigate();
@@ -97,13 +98,11 @@ export default function SwitchPersonaPage() {
                   transition={{ delay: index * 0.04, duration: 0.2 }}
                   className="group flex min-w-0 items-center gap-4 rounded-[28px] border border-line/70 bg-clay/20 p-4 text-left transition-all hover:border-ember/70 hover:bg-clay/35 disabled:cursor-wait disabled:opacity-50"
                 >
-                  <span className="h-24 w-24 shrink-0 overflow-hidden rounded-[22px] bg-clay/50">
-                    <img
-                      src={`/avatars/${persona.avatarId}.svg`}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  </span>
+                  <PersonaAvatar
+                    name={persona.name}
+                    avatarId={persona.avatarId}
+                    className="h-24 w-24 shrink-0 rounded-[22px] text-4xl"
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-display text-2xl text-linen group-hover:text-ember-soft">
                       {persona.name}

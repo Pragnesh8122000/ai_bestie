@@ -218,14 +218,22 @@ export default function ChatPage() {
                   </p>
                   <p className="truncate font-mono text-[10px] text-linen-dim">{user?.email}</p>
                 </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex min-h-10 shrink-0 items-center rounded-full border border-line px-3 font-mono text-[11px] uppercase tracking-[0.18em] text-linen-dim transition-colors duration-150 hover:border-ember hover:text-ember"
+                >
+                  Sign out
+                </button>
               </div>
             </motion.aside>
           </>
         )}
       </AnimatePresence>
 
-      {/* Main column */}
-      <div className="flex flex-1 flex-col">
+      {/* Main column. min-w-0: a flex child otherwise refuses to shrink below
+          its content, which pushed the page wider than a phone. */}
+      <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-2 px-4 py-3 sm:px-8 sm:py-4">
           <div className="flex min-w-0 items-center gap-2">
             <button
@@ -256,9 +264,10 @@ export default function ChatPage() {
               <PeopleIcon />
             </button>
 
+            {/* Phones: Sign out lives in the drawer, so the header fits. */}
             <button
               onClick={handleLogout}
-              className="flex min-h-10 items-center rounded-full border border-line px-4 font-mono text-[11px] uppercase tracking-[0.18em] text-linen-dim transition-all duration-150 hover:border-ember hover:text-ember active:scale-95"
+              className="hidden min-h-10 items-center rounded-full border border-line px-4 font-mono sm:flex text-[11px] uppercase tracking-[0.18em] text-linen-dim transition-all duration-150 hover:border-ember hover:text-ember active:scale-95"
             >
               Sign out
             </button>

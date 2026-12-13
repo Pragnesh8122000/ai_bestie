@@ -75,6 +75,8 @@ GEMINI_MODEL=gemini-3.5-flash-lite    # lowest-latency first (~1s TTFT on free t
 GEMINI_FALLBACK_MODELS=gemini-flash-lite-latest,gemini-3.8-flash
 GEMINI_VOICE_MODELS=gemini-3.5-flash-lite,gemini-flash-lite-latest  # voice turns only
 LLM_VOICE_HEDGE_MS=2000       # voice: race the next model if no token by then
+LLM_VOICE_FIRST_TOKEN_MS=6000 # voice: give up on a model with no token by then
+
 OPENROUTER_API_KEY=...        # OpenRouter — fallback (free models)
 OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free
 
@@ -89,6 +91,8 @@ FISH_VOICE_ID=711cf3ed00ab441a8f54a45058047b7a  # id from fish.audio/m/<id>
 # Request tuning (defaults shown)
 # TTS_CONCURRENCY=4
 # TTS_MAX_QUEUE=8
+# TTS_PER_USER_ACTIVE=2       # one user's reply holds at most this many slots
+# TTS_PER_USER_QUEUE=4        # …and this many waiting places
 # TTS_QUEUE_TIMEOUT_MS=10000
 # TTS_INFERENCE_TIMEOUT_MS=20000
 # TTS_STREAM=true      # false = kill switch: buffered mp3 for every client
@@ -233,6 +237,12 @@ Voice replies are synthesized by the hosted Fish Audio API
    upstream call) answers 503, and the client skips that chunk (or uses the
    browser voice if nothing has played yet). An upstream 429 is treated like a
    full queue (503 + `Retry-After: 1`).
+   The queue is fair across users: each user runs at most
+   `TTS_PER_USER_ACTIVE` (2) and waits in at most `TTS_PER_USER_QUEUE` (4)
+   places, and a free slot goes to the waiting user with the fewest jobs
+   running. Fairness does not add capacity: the 25-user mock test needs more
+   Fish slots than 4 (see `audit/PHASE2.md` B4), so raise `TTS_CONCURRENCY`
+   only as far as your Fish Audio plan's concurrency limit allows.
 4. **Health & logs**: `GET /api/tts/health` (no auth, no content) reports
    availability, model, queue depth and counters. A rejected key, missing
    credit or unknown voice/model (Fish HTTP 400/401/402/403/404) is printed
@@ -422,11 +432,18 @@ GET /api/health
 Response:
 {
   "status": "ok",
+  "db": "ok" | "down",
   "timestamp": "..."
 }
+
+GET /api/health/ready   → 200 when MongoDB is connected, else 503 ("status": "degraded")
 ```
 
-(The health check is a liveness probe; it does not poll external services.)
+`/api/health` is the liveness probe Render uses (`healthCheckPath`): it stays
+200 so a database blip does not restart the instance or block a deploy. Point
+uptime monitors at `/api/health/ready`, which fails while MongoDB is
+unreachable. The Mongo client gives up server selection after 5s, so requests
+fail fast instead of hanging during an outage.
 
 ### Recommended Monitoring
 

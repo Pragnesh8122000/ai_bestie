@@ -144,7 +144,9 @@ describe('ChatInput voice typing', () => {
     await user.click(screen.getByRole('button', { name: /talk to/i }));
     reject(new Error('aborted'));
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /talk to/i })).not.toBeDisabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /talk to/i })).not.toBeDisabled(),
+    );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

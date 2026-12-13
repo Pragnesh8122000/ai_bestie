@@ -145,7 +145,10 @@ export default function GoogleSignInButton({
           <GoogleIcon />
           Google sign-in unavailable
         </button>
-        <p id="google-unconfigured-help" className="font-mono text-[10px] uppercase tracking-[0.12em] text-linen-dim/60">
+        <p
+          id="google-unconfigured-help"
+          className="font-mono text-[10px] uppercase tracking-[0.12em] text-linen-dim/60"
+        >
           Continue with email and password
         </p>
       </div>
@@ -155,17 +158,26 @@ export default function GoogleSignInButton({
   return (
     <div className="relative min-h-12 w-full" aria-label="Sign in with Google">
       {status === 'loading' && (
-        <div role="status" className="flex h-12 w-full items-center justify-center rounded-full border border-line/60 bg-ink-2/40 font-sans text-sm text-linen-dim">
+        <div
+          role="status"
+          className="flex h-12 w-full items-center justify-center rounded-full border border-line/60 bg-ink-2/40 font-sans text-sm text-linen-dim"
+        >
           Loading Google sign-in…
         </div>
       )}
       {status === 'signing-in' && (
-        <div role="status" className="flex h-12 w-full items-center justify-center rounded-full border border-ember/40 bg-ember/10 font-sans text-sm text-ember-soft">
+        <div
+          role="status"
+          className="flex h-12 w-full items-center justify-center rounded-full border border-ember/40 bg-ember/10 font-sans text-sm text-ember-soft"
+        >
           Signing in with Google…
         </div>
       )}
       {status === 'error' && (
-        <div role="alert" className="rounded-2xl border border-ember/35 bg-ember/10 px-4 py-3 text-center font-sans text-sm text-ember-soft">
+        <div
+          role="alert"
+          className="rounded-2xl border border-ember/35 bg-ember/10 px-4 py-3 text-center font-sans text-sm text-ember-soft"
+        >
           Google sign-in could not load. Use email and password instead.
         </div>
       )}
@@ -180,10 +192,25 @@ export default function GoogleSignInButton({
 function GoogleIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-      <path fill="currentColor" d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.797 2.715v2.258h2.909c1.702-1.567 2.684-3.875 2.684-6.614Z" />
-      <path fill="currentColor" opacity=".8" d="M9 18c2.43 0 4.468-.806 5.956-2.18l-2.91-2.259c-.805.54-1.835.86-3.046.86-2.344 0-4.328-1.585-5.037-3.714H.956v2.332A9 9 0 0 0 9 18Z" />
-      <path fill="currentColor" opacity=".65" d="M3.963 10.707A5.41 5.41 0 0 1 3.682 9c0-.592.102-1.168.281-1.707V4.961H.956A9 9 0 0 0 0 9c0 1.452.347 2.827.956 4.039l3.007-2.332Z" />
-      <path fill="currentColor" opacity=".5" d="M9 3.58c1.322 0 2.508.455 3.441 1.346l2.582-2.582C13.464.891 11.426 0 9 0A9 9 0 0 0 .956 4.961l3.007 2.332C4.672 5.164 6.656 3.58 9 3.58Z" />
+      <path
+        fill="currentColor"
+        d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.482h4.844a4.14 4.14 0 0 1-1.797 2.715v2.258h2.909c1.702-1.567 2.684-3.875 2.684-6.614Z"
+      />
+      <path
+        fill="currentColor"
+        opacity=".8"
+        d="M9 18c2.43 0 4.468-.806 5.956-2.18l-2.91-2.259c-.805.54-1.835.86-3.046.86-2.344 0-4.328-1.585-5.037-3.714H.956v2.332A9 9 0 0 0 9 18Z"
+      />
+      <path
+        fill="currentColor"
+        opacity=".65"
+        d="M3.963 10.707A5.41 5.41 0 0 1 3.682 9c0-.592.102-1.168.281-1.707V4.961H.956A9 9 0 0 0 0 9c0 1.452.347 2.827.956 4.039l3.007-2.332Z"
+      />
+      <path
+        fill="currentColor"
+        opacity=".5"
+        d="M9 3.58c1.322 0 2.508.455 3.441 1.346l2.582-2.582C13.464.891 11.426 0 9 0A9 9 0 0 0 .956 4.961l3.007 2.332C4.672 5.164 6.656 3.58 9 3.58Z"
+      />
     </svg>
   );
 }

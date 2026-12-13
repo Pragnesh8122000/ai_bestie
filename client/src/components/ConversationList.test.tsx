@@ -128,7 +128,9 @@ describe('ConversationList', () => {
   it('creates a new chat from the New Chat button', async () => {
     const user = userEvent.setup();
     api.create.mockResolvedValue({
-      data: { data: { conversation: { ...conversation('new'), title: 'New Conversation', messages: [] } } },
+      data: {
+        data: { conversation: { ...conversation('new'), title: 'New Conversation', messages: [] } },
+      },
     });
 
     render(<ConversationList />);
@@ -140,8 +142,12 @@ describe('ConversationList', () => {
 
   it('renames a conversation inline on Enter', async () => {
     const user = userEvent.setup();
-    api.list.mockResolvedValue({ data: { data: { conversations: [conversation('a')], hasMore: false } } });
-    api.rename.mockResolvedValue({ data: { data: { conversation: conversation('a', { title: 'Lisbon' }) } } });
+    api.list.mockResolvedValue({
+      data: { data: { conversations: [conversation('a')], hasMore: false } },
+    });
+    api.rename.mockResolvedValue({
+      data: { data: { conversation: conversation('a', { title: 'Lisbon' }) } },
+    });
 
     render(<ConversationList />);
     await user.click(await screen.findByRole('button', { name: /options for/i }));
@@ -157,7 +163,9 @@ describe('ConversationList', () => {
 
   it('discards a rename on Escape without calling the API', async () => {
     const user = userEvent.setup();
-    api.list.mockResolvedValue({ data: { data: { conversations: [conversation('a')], hasMore: false } } });
+    api.list.mockResolvedValue({
+      data: { data: { conversations: [conversation('a')], hasMore: false } },
+    });
 
     render(<ConversationList />);
     await user.click(await screen.findByRole('button', { name: /options for/i }));
@@ -193,7 +201,9 @@ describe('ConversationList', () => {
 
   it('cancelling the confirm dialog deletes nothing', async () => {
     const user = userEvent.setup();
-    api.list.mockResolvedValue({ data: { data: { conversations: [conversation('a')], hasMore: false } } });
+    api.list.mockResolvedValue({
+      data: { data: { conversations: [conversation('a')], hasMore: false } },
+    });
 
     render(<ConversationList />);
     await user.click(await screen.findByRole('button', { name: /options for/i }));

@@ -3,6 +3,7 @@
  *
  *   npm run eval -w server                         # every suite
  *   npm run eval -w server -- --suite persona
+ *   npm run eval -w server -- --suite persona --repeat 3   # gate: majority of 3 runs per script
  *   npm run eval -w server -- --suite memory --self-test   # prove the scorer works
  *
  * Suites:
@@ -31,18 +32,39 @@ const suiteArg = args.includes('--suite') ? args[args.indexOf('--suite') + 1] : 
 const suites = suiteArg.split(',');
 const selfTest = args.includes('--self-test');
 const spacing = Number(process.env.EVAL_SPACING_MS || 2500);
+// --only id1,id2: run just these persona scripts (quick re-checks; the full
+// suite is still the gate).
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : undefined;
 
 const out: Record<string, unknown> = { at: new Date().toISOString(), suites: {} };
 const results = out.suites as Record<string, unknown>;
 let failed = false;
 
 if (suites.includes('persona')) {
-  console.log('persona suite');
-  const r = await runPersonaSuite(spacing);
-  const pass = r.passRate === 1;
+  // LLM replies and the judge are stochastic: with --repeat N a script passes
+  // when most of its N runs pass (the gate), and every run is kept.
+  const repeat = Math.max(
+    1,
+    Number(args.includes('--repeat') ? args[args.indexOf('--repeat') + 1] : 1),
+  );
+  const runs: Awaited<ReturnType<typeof runPersonaSuite>>['results'][] = [];
+  for (let i = 0; i < repeat; i++) {
+    console.log(`persona suite${repeat > 1 ? ` (run ${i + 1}/${repeat})` : ''}`);
+    runs.push((await runPersonaSuite(spacing, only)).results);
+  }
+  const ids = runs[0].map((r) => r.id);
+  const perScript = ids.map((id) => {
+    const results = runs.map((run) => run.find((r) => r.id === id)!);
+    const passes = results.filter((r) => r.pass).length;
+    return { id, passes, runs: results.length, pass: passes * 2 > results.length, results };
+  });
+  const passRate = perScript.filter((s) => s.pass).length / perScript.length;
+  const pass = passRate === 1;
   failed ||= !pass;
-  results.persona = { status: pass ? 'pass' : 'fail', passRate: r.passRate, scripts: r.results };
-  console.log(`persona: ${pass ? 'PASS' : 'FAIL'} (${Math.round(r.passRate * 100)}% of scripts)`);
+  results.persona = { status: pass ? 'pass' : 'fail', repeat, passRate, scripts: perScript };
+  for (const s of perScript)
+    if (repeat > 1) console.log(`  ${s.id}: ${s.passes}/${s.runs} runs passed`);
+  console.log(`persona: ${pass ? 'PASS' : 'FAIL'} (${Math.round(passRate * 100)}% of scripts)`);
 }
 
 if (suites.includes('memory')) {

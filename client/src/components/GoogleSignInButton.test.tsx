@@ -43,13 +43,15 @@ describe('GoogleSignInButton', () => {
 
   it('renders GIS and exchanges its credential for the canonical session user', async () => {
     let callback: ((response: GoogleCredentialResponse) => void) | undefined;
-    const initialize = vi.fn((options: {
-      client_id: string;
-      callback(response: GoogleCredentialResponse): void;
-      ux_mode?: 'popup' | 'redirect';
-    }) => {
-      callback = options.callback;
-    });
+    const initialize = vi.fn(
+      (options: {
+        client_id: string;
+        callback(response: GoogleCredentialResponse): void;
+        ux_mode?: 'popup' | 'redirect';
+      }) => {
+        callback = options.callback;
+      },
+    );
     const renderButton = vi.fn((parent: HTMLElement) => {
       const button = document.createElement('button');
       button.textContent = 'Continue with Google';
@@ -71,17 +73,21 @@ describe('GoogleSignInButton', () => {
 
     render(<GoogleSignInButton clientId="web-client-id" />);
     await waitFor(() => expect(renderButton).toHaveBeenCalledTimes(1));
-    expect(initialize).toHaveBeenCalledWith(expect.objectContaining({
-      client_id: 'web-client-id',
-      ux_mode: 'popup',
-    }));
+    expect(initialize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        client_id: 'web-client-id',
+        ux_mode: 'popup',
+      }),
+    );
 
     await act(async () => {
       callback?.({ credential: 'signed-id-token', select_by: 'btn' });
     });
-    await waitFor(() => expect(api.googleLogin).toHaveBeenCalledWith({
-      credential: 'signed-id-token',
-    }));
+    await waitFor(() =>
+      expect(api.googleLogin).toHaveBeenCalledWith({
+        credential: 'signed-id-token',
+      }),
+    );
 
     expect(useAuthStore.getState()).toMatchObject({
       isAuthenticated: true,

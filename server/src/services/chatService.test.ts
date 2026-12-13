@@ -330,6 +330,34 @@ describe('handleChatStream metrics', () => {
     expect(lines[0]).not.toContain('Hi friend');
   });
 
+  it('on a deploy drain, ends a still-running reply with a restarting error (F-013)', async () => {
+    const { drain, resetDrainForTests, activeStreams } = await import('../utils/drain');
+    resetDrainForTests();
+    vi.mocked(streamChat).mockImplementation(
+      (opts: any) =>
+        new Promise((_resolve, reject) => {
+          opts.onToken('Well, ');
+          opts.signal.addEventListener('abort', () =>
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' })),
+          );
+        }),
+    );
+    const res = fakeRes();
+    const turn = handleChatStream('u1', 'c1', 'hello', res, true);
+    await vi.waitFor(() => expect(activeStreams()).toBe(1));
+
+    expect(await drain(10)).toBe(1);
+    await turn;
+
+    const frames = res.write.mock.calls.map((c: any[]) => c[0]).join('');
+    expect(frames).toContain('"code":"SERVER_RESTARTING"');
+    expect(frames).not.toContain('timed out');
+    expect(res.end).toHaveBeenCalled();
+    expect(activeStreams()).toBe(0);
+    expect(JSON.parse(lines[0])).toMatchObject({ outcome: 'restarting' });
+    resetDrainForTests();
+  });
+
   it('greets first in an empty conversation without storing anything from the user', async () => {
     vi.mocked(Conversation.findOne).mockResolvedValue({
       _id: 'c1',

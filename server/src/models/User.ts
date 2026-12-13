@@ -16,6 +16,8 @@ export interface IUser extends Document {
   };
   createdAt: Date;
   lastLoginAt: Date;
+  /** Bumped on logout; tokens carrying an older version are rejected (F-014). */
+  tokenVersion: number;
   comparePassword(candidatePassword: string): Promise<boolean>;
 }
 
@@ -68,6 +70,10 @@ const userSchema = new Schema<IUser>(
     lastLoginAt: {
       type: Date,
       default: Date.now,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
     },
   },
   { timestamps: true },

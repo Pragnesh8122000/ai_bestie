@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
 import { verifyToken } from '../utils/jwt';
+import { isSessionValid } from '../utils/session';
 import { AppError } from '../utils/errors';
 
 // Extend Express Request type to include user
@@ -24,8 +25,16 @@ export const requireAuth = (req: Request, _res: Response, next: NextFunction): v
     return next(new AppError('Invalid or expired token', 401));
   }
 
-  req.userId = decoded.id;
-  next();
+  // Signed is not enough: the user must still exist and the token must not
+  // have been revoked by logout (F-014).
+  isSessionValid(decoded.id, decoded.v).then(
+    (valid) => {
+      if (!valid) return next(new AppError('Session expired. Please sign in again.', 401));
+      req.userId = decoded.id;
+      next();
+    },
+    (err) => next(err),
+  );
 };
 
 export const optionalAuth = (req: Request, _res: Response, next: NextFunction): void => {

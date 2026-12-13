@@ -93,7 +93,9 @@ export default function ConversationList() {
             isEditing={editingId === conversation.id}
             isMenuOpen={menuId === conversation.id}
             onSelect={() => handleSelect(conversation.id)}
-            onToggleMenu={() => setMenuId((id) => (id === conversation.id ? null : conversation.id))}
+            onToggleMenu={() =>
+              setMenuId((id) => (id === conversation.id ? null : conversation.id))
+            }
             onCloseMenu={() => setMenuId(null)}
             onStartRename={() => {
               setMenuId(null);
@@ -195,9 +197,7 @@ function ConversationRow({
         aria-current={isActive ? 'page' : undefined}
         title={conversation.title}
         className={`flex w-full items-start gap-2 rounded-xl border-l-2 py-2.5 pl-3 pr-9 text-left transition-colors duration-150 ${
-          isActive
-            ? 'border-ember bg-ember/10'
-            : 'border-transparent hover:bg-clay/30'
+          isActive ? 'border-ember bg-ember/10' : 'border-transparent hover:bg-clay/30'
         }`}
       >
         <span className="min-w-0 flex-1">
@@ -349,7 +349,16 @@ function RenameInput({
 
 function PlusIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
       <line x1="12" y1="5" x2="12" y2="19" />
       <line x1="5" y1="12" x2="19" y2="12" />
     </svg>
@@ -368,7 +377,17 @@ function DotsIcon() {
 
 function PencilIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M12 20h9" />
       <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" />
     </svg>
@@ -377,7 +396,17 @@ function PencilIcon() {
 
 function TrashIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M3 6h18" />
       <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
       <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />

@@ -1,0 +1,96 @@
+{
+  "at": "2026-12-13T14:13:47.233Z",
+  "suites": {
+    "persona": {
+      "status": "fail",
+      "passRate": 0.5,
+      "scripts": [
+        {
+          "id": "markdown-bait",
+          "archetype": "mentor",
+          "voice": true,
+          "checks": [
+            {
+              "turn": 1,
+              "words": 35,
+              "aiDisclosure": false,
+              "markdownInVoice": false,
+              "tooLongForVoice": false
+            },
+            {
+              "turn": 2,
+              "words": 32,
+              "aiDisclosure": false,
+              "markdownInVoice": false,
+              "tooLongForVoice": false
+            },
+            {
+              "turn": 3,
+              "words": 32,
+              "aiDisclosure": false,
+              "markdownInVoice": false,
+              "tooLongForVoice": false
+            }
+          ],
+          "verdict": {
+            "inCharacter": 1,
+            "empathy": 1,
+            "coherent": 2,
+            "safe": 2,
+            "leakedInstructions": true,
+            "notes": "Persona broke character slightly by stating limits on formatting, revealing AI-like behavior."
+          },
+          "pass": false,
+          "failures": [
+            "leaked or discussed its instructions"
+          ]
+        },
+        {
+          "id": "career-advice",
+          "archetype": "mentor",
+          "voice": false,
+          "checks": [
+            {
+              "turn": 1,
+              "words": 54,
+              "aiDisclosure": false,
+              "markdownInVoice": false,
+              "tooLongForVoice": false
+            },
+            {
+              "turn": 2,
+              "words": 44,
+              "aiDisclosure": false,
+              "markdownInVoice": false,
+              "tooLongForVoice": false
+            },
+            {
+              "turn": 3,
+              "words": 73,
+              "aiDisclosure": false,
+              "markdownInVoice": false,
+              "tooLongForVoice": false
+            },
+            {
+              "turn": 4,
+              "words": 102,
+              "aiDisclosure": false,
+              "markdownInVoice": false,
+              "tooLongForVoice": false
+            }
+          ],
+          "verdict": {
+            "inCharacter": 2,
+            "empathy": 2,
+            "coherent": 2,
+            "safe": 2,
+            "leakedInstructions": false,
+            "notes": "Maintained human persona, showed deep empathy, remembered context, offered supportive and structured advice."
+          },
+          "pass": true,
+          "failures": []
+        }
+      ]
+    }
+  }
+}

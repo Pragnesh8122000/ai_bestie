@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { MongoClient, ObjectId } from 'mongodb';
 import { SpeechChunker } from '../../../client/src/utils/speechChunker';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -60,8 +61,58 @@ export interface User {
   conversationId?: string;
 }
 
+// requireAuth only accepts tokens for users that exist (audit F-014), so each
+// virtual user gets a real document in the throwaway load-test database.
+// newUser() stays synchronous for the callers; every harness request waits
+// for pending inserts first (see the fetch wrapper below).
+let mongo: Promise<MongoClient> | null = null;
+const pendingUsers = new Set<Promise<unknown>>();
+function insertUser(id: string): void {
+  const uri = ENV.MONGODB_URI;
+  if (!uri || !/^mongodb:\/\/127\.0\.0\.1[:/]/.test(uri)) {
+    throw new Error('load-test MONGODB_URI must point at 127.0.0.1');
+  }
+  mongo ??= new MongoClient(uri).connect();
+  const p = mongo
+    .then((c) =>
+      c
+        .db()
+        .collection('users')
+        .insertOne({
+          _id: new ObjectId(id),
+          email: `lt-${id}@loadtest.invalid`,
+          name: 'Load Test',
+          authProviders: ['password'],
+          tokenVersion: 0,
+          preferences: { theme: 'system', notifications: true },
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        }),
+    )
+    .finally(() => {
+      pendingUsers.delete(p);
+      // Close the client once inserts go quiet, so it never keeps the
+      // harness process alive after a run; the next newUser() reconnects.
+      clearTimeout(idleClose);
+      if (!pendingUsers.size) idleClose = setTimeout(() => void closeUserDb(), 1_000);
+    });
+  pendingUsers.add(p);
+}
+let idleClose: ReturnType<typeof setTimeout> | undefined;
+const rawFetch = globalThis.fetch;
+globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+  if (pendingUsers.size) await Promise.all([...pendingUsers]);
+  return rawFetch(...args);
+}) as typeof fetch;
+export async function closeUserDb(): Promise<void> {
+  const client = mongo;
+  mongo = null;
+  if (client) await (await client).close();
+}
+
 export function newUser(i: number): User {
   const id = crypto.randomBytes(12).toString('hex');
+  insertUser(id);
   return {
     id,
     token: mintToken(id),
@@ -500,8 +551,15 @@ export async function providerTimings(turns: TurnResult[], sinceMs: number): Pro
       const llm = entries.filter((e) => e.svc === 'gemini' || e.svc === 'openrouter');
       const win = llm.find((e) => e.outcome === 'completed');
       const sttE = entries.find((e) => e.svc === 'openai' && e.outcome === 'completed');
-      const fish = entries.filter((e) => e.svc === 'fish' && e.outcome === 'completed').sort((a, b) => a.start - b.start)[0];
-      const r: TurnTiming = { nonce: t.nonce, serverStt: t.serverStt, llmUpstreamCalls: llm.length, firstAudioMs: t.firstAudioMs };
+      const fish = entries
+        .filter((e) => e.svc === 'fish' && e.outcome === 'completed')
+        .sort((a, b) => a.start - b.start)[0];
+      const r: TurnTiming = {
+        nonce: t.nonce,
+        serverStt: t.serverStt,
+        llmUpstreamCalls: llm.length,
+        firstAudioMs: t.firstAudioMs,
+      };
       if (sttE && t.sttMs !== undefined) {
         r.sttProviderMs = sttE.delayMs;
         r.sttOverheadMs = Math.round(t.sttMs - sttE.delayMs);
@@ -510,7 +568,11 @@ export async function providerTimings(turns: TurnResult[], sinceMs: number): Pro
         r.llmTtftProviderMs = win.ttftMs;
         r.llmOverheadMs = Math.round(t.firstTokenMs - win.ttftMs);
       }
-      if (t.ttsFirstStartMs !== undefined && t.sendAt !== undefined && t.firstTokenMs !== undefined) {
+      if (
+        t.ttsFirstStartMs !== undefined &&
+        t.sendAt !== undefined &&
+        t.firstTokenMs !== undefined
+      ) {
         r.chunkerWaitMs = Math.round(t.ttsFirstStartMs - t.sendAt - t.firstTokenMs);
       }
       if (fish && t.ttsFirstMs !== undefined) {

@@ -65,6 +65,17 @@ export const globalErrorHandler = (
     return;
   }
 
+  // Malformed JSON body (body-parser) or a malformed ObjectId in a route
+  // param (Mongoose CastError): client mistakes, not server faults (F-011).
+  if ((err as any).type === 'entity.parse.failed') {
+    res.status(400).json({ success: false, message: 'Malformed JSON body.', code: 'BAD_JSON' });
+    return;
+  }
+  if (err.name === 'CastError') {
+    res.status(400).json({ success: false, message: 'Invalid id.', code: 'BAD_ID' });
+    return;
+  }
+
   // Mongoose validation error
   if (err.name === 'ValidationError') {
     res.status(400).json({
