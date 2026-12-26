@@ -181,6 +181,8 @@ async function streamReply(
       // Connection stalled — abort and surface a friendly error.
       if (myStreamId !== streamId) return;
       controller.abort();
+      // The turn is handed back, so nothing may still play into the microphone.
+      stopSpeaking();
       set({
         error: 'Connection stalled. Please try again.',
         avatarState: 'idle',
@@ -324,6 +326,8 @@ async function streamReply(
                 setTimeout(() => {
                   const { avatarState, isStreaming } = getState();
                   if (myStreamId === streamId && !isStreaming && avatarState === 'thinking') {
+                    // Audio arriving later would play into the open microphone.
+                    stopSpeaking();
                     set({ avatarState: 'idle' });
                   }
                 }, FIRST_AUDIO_MAX_MS);
@@ -337,6 +341,7 @@ async function streamReply(
               if (stageTrace) finishActiveVoiceTrace('error');
               voiceTrace?.cancel();
               if (currentVoiceTrace === voiceTrace) currentVoiceTrace = null;
+              stopSpeaking();
               set({
                 // A failed greeting stays quiet: the user can just talk first.
                 error: isGreeting ? null : event.message || 'Stream error',
@@ -388,6 +393,7 @@ async function streamReply(
         set({ avatarState: 'idle', isStreaming: false, streamingContent: '' });
       }
     } else {
+      stopSpeaking();
       set({
         error: isGreeting ? null : errorMessage(error, 'Failed to send message'),
         avatarState: 'idle',

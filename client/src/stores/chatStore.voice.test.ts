@@ -19,6 +19,7 @@ vi.mock('../api/conversation', () => ({ conversationApi: { streamMessage: vi.fn(
 
 import { useChatStore } from './chatStore';
 import { conversationApi } from '../api/conversation';
+import { stopSpeaking } from '../utils/speech';
 
 const streamMessage = conversationApi.streamMessage as unknown as ReturnType<typeof vi.fn>;
 const avatarState = () => useChatStore.getState().avatarState;
@@ -140,6 +141,22 @@ describe('the persona keeps the floor until its audio is over', () => {
     await vi.advanceTimersByTimeAsync(7_900);
     expect(avatarState()).toBe('thinking');
     await vi.advanceTimersByTimeAsync(200);
+    expect(avatarState()).toBe('idle');
+    // Audio that comes later must not play into the microphone.
+    expect(tts.active).toBe(false);
+  });
+
+  it('stops queued audio when the reply fails, before the microphone opens', async () => {
+    const reply = openReply();
+    const sent = useChatStore.getState().sendMessage('hi', { voiceMode: true });
+    await reply.send({ type: 'token', content: 'That sounds rough. Want to ' });
+    tts.listener(true);
+    vi.mocked(stopSpeaking).mockClear();
+    await reply.send({ type: 'error', message: 'Model timed out' });
+    reply.close();
+    await sent;
+
+    expect(stopSpeaking).toHaveBeenCalled();
     expect(avatarState()).toBe('idle');
   });
 
