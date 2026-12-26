@@ -62,6 +62,9 @@ let currentVoiceTrace: VoiceTurnLatencyTrace | null = null;
 const greetingRequested = new Set<string>();
 
 const WATCHDOG_MS = 60_000; // abort if no chunk arrives for 60s
+// The text is complete but its audio has not started: how long to hold the
+// floor before listening again anyway (the voice service may be stuck).
+const FIRST_AUDIO_MAX_MS = 8_000;
 
 function clearWatchdog(): void {
   if (watchdog) {
@@ -246,10 +249,11 @@ async function streamReply(
 
           switch (event.type) {
             case 'state':
-              // When TTS is on, the orb's speaking state is driven by actual
-              // audio start/stop (see setTtsStateListener below), not the
-              // server's advisory state event.
-              if (event.state === 'speaking' && shouldSpeak()) break;
+              // When TTS is on, the orb's speaking and idle states are driven
+              // by actual audio start/stop (see setTtsStateListener below).
+              // The server's "idle" only means the text is complete, which is
+              // often before, or in the middle of, its audio.
+              if (event.state !== 'thinking' && shouldSpeak()) break;
               set({ avatarState: event.state });
               break;
 
@@ -310,11 +314,19 @@ async function streamReply(
                 streamingContent: '',
               }));
 
-              // If TTS is off (or no audio ever started), go idle now. When TTS
-              // is playing, the audio state listener resets to idle on drain.
-              const st = getState();
-              if (!shouldSpeak() || st.avatarState === 'thinking') {
+              // Nothing queued or playing: go idle now. Otherwise the audio state
+              // listener does it on drain. Going idle any earlier makes voice mode
+              // open the microphone as if the persona had finished, so talking
+              // over it no longer stops it and its own voice counts as the user's.
+              if (!shouldSpeak() || !isSpeechActive()) {
                 set({ avatarState: 'idle' });
+              } else if (getState().avatarState === 'thinking') {
+                setTimeout(() => {
+                  const { avatarState, isStreaming } = getState();
+                  if (myStreamId === streamId && !isStreaming && avatarState === 'thinking') {
+                    set({ avatarState: 'idle' });
+                  }
+                }, FIRST_AUDIO_MAX_MS);
               }
               // Nothing left to say (or no audio ever started): the turn is over.
               if (stageTrace && !isSpeechActive()) finishActiveVoiceTrace('ok');
