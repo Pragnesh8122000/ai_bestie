@@ -464,6 +464,12 @@ describe('handleChatStream metrics', () => {
 
     await handleChatStream('u1', 'c1', 'and then?', fakeRes(), false);
 
+    // The owner and "not deleted" checks stay in the query itself.
+    expect(Conversation.findOne).toHaveBeenCalledWith({
+      _id: 'c1',
+      userId: 'u1',
+      isArchived: false,
+    });
     expect(select).toHaveBeenCalledWith('personaId messageCount titleIsCustom');
     expect(vi.mocked(Conversation.findOneAndUpdate).mock.calls[0][2]).toEqual({
       new: true,
@@ -473,6 +479,20 @@ describe('handleChatStream metrics', () => {
     expect(Conversation.updateOne).toHaveBeenCalledTimes(1);
     expect((vi.mocked(Conversation.updateOne).mock.calls[0] as any[])[1].$push).toBeDefined();
     expect(Persona.findById).not.toHaveBeenCalled();
+  });
+
+  it('still titles a chat that so far holds only the greeting', async () => {
+    stored({ messageCount: 1, titleIsCustom: false });
+    vi.mocked(streamChat).mockImplementation(async (opts: any) => {
+      opts.onEnd('ok');
+      return 'ok';
+    });
+
+    await handleChatStream('u1', 'c1', 'planning a trip to Lisbon', fakeRes(), false);
+
+    const [filter, update] = vi.mocked(Conversation.updateOne).mock.calls[0] as any[];
+    expect(filter).toMatchObject({ titleIsCustom: false, 'messages.role': { $ne: 'user' } });
+    expect(update).toEqual({ $set: { title: 'planning a trip to Lisbon' } });
   });
 
   it("still finds a persona that is not in the user's own list", async () => {
