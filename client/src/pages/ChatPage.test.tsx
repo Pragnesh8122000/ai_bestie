@@ -541,6 +541,61 @@ describe('ChatPage drawer', () => {
     expect(vi.mocked(startVoiceTurn).mock.calls[1][3]).toBe(false);
   });
 
+  it("does not keep a silent probe when an earlier one heard the persona's own voice", async () => {
+    let resolveFirst: (result: { transcript: string }) => void = () => {};
+    let hearFirst: (text: string) => void = () => {};
+    const secondStop = vi.fn();
+    vi.mocked(startVoiceTurn)
+      .mockImplementationOnce((_onLevel, _maxMs, onInterim) => {
+        hearFirst = (text) => onInterim?.(text);
+        return {
+          promise: new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+          stop: vi.fn(),
+          isListening: () => true,
+        };
+      })
+      .mockImplementationOnce(() => ({
+        promise: new Promise(() => {}),
+        stop: secondStop,
+        isListening: () => true,
+      }))
+      .mockImplementation(() => ({ promise: new Promise(() => {}), stop: vi.fn() }));
+    const active = useChatStore.getState().activeConversation!;
+    useChatStore.setState({
+      activeConversation: {
+        ...active,
+        messages: [
+          {
+            _id: 'r1',
+            role: 'assistant',
+            content: 'Do you want pizza or pasta?',
+            timestamp: '2026-09-28T10:00:00.000Z',
+          },
+        ],
+      },
+    });
+    render(<ChatPage />, { wrapper: MemoryRouter });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Start voice chat' })[1]);
+    });
+    act(() => {
+      useChatStore.setState({ avatarState: 'speaking', isStreaming: false });
+    });
+    await waitFor(() => expect(startVoiceTurn).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      hearFirst('do you want pizza');
+      resolveFirst({ transcript: 'do you want pizza' });
+    });
+    await waitFor(() => expect(startVoiceTurn).toHaveBeenCalledTimes(2));
+    act(() => {
+      useChatStore.setState({ avatarState: 'idle' });
+    });
+
+    expect(secondStop).toHaveBeenCalledTimes(1);
+  });
+
   it('lets the user barge in: speech heard while the persona is talking stops it instead of waiting', async () => {
     let capturedOnInterim: ((text: string) => void) | undefined;
     vi.mocked(startVoiceTurn).mockImplementation((_onLevel, _maxMs, onInterim) => {

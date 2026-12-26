@@ -46,6 +46,9 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
   const sessionRef = useRef<VoiceTurnSession | null>(null);
   const endProbeRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(true);
+  // Whether any probe heard something during the current reply. One reply can
+  // outlast several probes, and a later, silent one says nothing about echo.
+  const heardInReplyRef = useRef(false);
   const backRef = useRef<HTMLButtonElement>(null);
 
   // One content-free `call_end` per real call, with its length.
@@ -167,6 +170,7 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
     const endProbe = endProbeRef.current;
     endProbeRef.current = null;
     endProbe?.();
+    heardInReplyRef.current = false;
   }, [avatarState]);
 
   useEffect(() => {
@@ -218,6 +222,7 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
             bargeAccepted = true;
           }
           heardAnything = true;
+          heardInReplyRef.current = true;
           if (!bargeAccepted) bargeIn.hear(text);
         };
 
@@ -239,8 +244,8 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
             // microphone is open: keep the probe listening. Closing it and
             // opening a new one drops their first words. What it hears is
             // still unconfirmed, so its final transcript must pass the filter.
-            // A probe that heard the persona's own voice is not kept.
-            if (bargeIn.hasPendingSpeech() || (!heardAnything && session.isListening?.())) {
+            // If any probe heard the persona's own voice, none is kept.
+            if (bargeIn.hasPendingSpeech() || (!heardInReplyRef.current && session.isListening?.())) {
               personaDoneAt = performance.now();
               setIsListening(true);
               return;
