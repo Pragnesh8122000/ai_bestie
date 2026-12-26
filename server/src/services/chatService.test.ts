@@ -37,6 +37,7 @@ vi.mock('./llmService', async () => {
 
 vi.mock('../models/Persona', () => ({
   Persona: {
+    find: vi.fn(),
     findById: vi.fn(),
     findOne: vi.fn(),
   },
@@ -290,12 +291,20 @@ describe('handleChatStream metrics', () => {
       json: vi.fn(),
     }) as any;
 
+  const select = vi.fn();
+  /** The conversation `findOne().select()` finds. */
+  const stored = (doc: Record<string, unknown>) => {
+    select.mockResolvedValue({ _id: 'c1', personaId: 'p1', ...doc });
+    vi.mocked(Conversation.findOne).mockReturnValue({ select } as any);
+  };
+  const persona = { _id: { equals: (id: unknown) => id === 'p1' } };
+
   beforeEach(() => {
     vi.clearAllMocks();
     lines.length = 0;
     setMetricSink((l) => lines.push(l));
-    vi.mocked(Conversation.findOne).mockResolvedValue({ _id: 'c1', personaId: 'p1' } as any);
-    vi.mocked(Persona.findById).mockResolvedValue({ _id: 'p1' } as any);
+    stored({});
+    vi.mocked(Persona.find).mockResolvedValue([persona] as any);
     vi.mocked(Conversation.updateOne).mockResolvedValue({} as any);
     vi.mocked(Conversation.findOneAndUpdate).mockResolvedValue({
       getRecentMessages: () => [{ role: 'user', content: 'hello there' }],
@@ -395,11 +404,7 @@ describe('handleChatStream metrics', () => {
   });
 
   it('greets first in an empty conversation without storing anything from the user', async () => {
-    vi.mocked(Conversation.findOne).mockResolvedValue({
-      _id: 'c1',
-      personaId: 'p1',
-      messageCount: 0,
-    } as any);
+    stored({ messageCount: 0 });
     let sent: any;
     vi.mocked(streamChat).mockImplementation(async (opts: any) => {
       sent = opts;
@@ -427,11 +432,7 @@ describe('handleChatStream metrics', () => {
   });
 
   it('refuses to greet a conversation that already has messages', async () => {
-    vi.mocked(Conversation.findOne).mockResolvedValue({
-      _id: 'c1',
-      personaId: 'p1',
-      messageCount: 2,
-    } as any);
+    stored({ messageCount: 2 });
     const res = fakeRes();
 
     await handleChatStream('u1', 'c1', null, res, false);
@@ -452,6 +453,60 @@ describe('handleChatStream metrics', () => {
     const [filter, update] = vi.mocked(Conversation.updateOne).mock.calls[0] as any[];
     expect(filter).toMatchObject({ titleIsCustom: false, 'messages.role': { $ne: 'user' } });
     expect(update).toEqual({ $set: { title: 'planning a trip to Lisbon' } });
+  });
+
+  it('never loads the whole history, and skips the title write on later turns', async () => {
+    stored({ messageCount: 2 });
+    vi.mocked(streamChat).mockImplementation(async (opts: any) => {
+      opts.onEnd('ok');
+      return 'ok';
+    });
+
+    await handleChatStream('u1', 'c1', 'and then?', fakeRes(), false);
+
+    // The owner and "not deleted" checks stay in the query itself.
+    expect(Conversation.findOne).toHaveBeenCalledWith({
+      _id: 'c1',
+      userId: 'u1',
+      isArchived: false,
+    });
+    expect(select).toHaveBeenCalledWith('personaId messageCount titleIsCustom');
+    expect(vi.mocked(Conversation.findOneAndUpdate).mock.calls[0][2]).toEqual({
+      new: true,
+      projection: { messages: { $slice: -20 } },
+    });
+    // Only the reply is written with updateOne.
+    expect(Conversation.updateOne).toHaveBeenCalledTimes(1);
+    expect((vi.mocked(Conversation.updateOne).mock.calls[0] as any[])[1].$push).toBeDefined();
+    expect(Persona.findById).not.toHaveBeenCalled();
+  });
+
+  it('still titles a chat that so far holds only the greeting', async () => {
+    stored({ messageCount: 1, titleIsCustom: false });
+    vi.mocked(streamChat).mockImplementation(async (opts: any) => {
+      opts.onEnd('ok');
+      return 'ok';
+    });
+
+    await handleChatStream('u1', 'c1', 'planning a trip to Lisbon', fakeRes(), false);
+
+    const [filter, update] = vi.mocked(Conversation.updateOne).mock.calls[0] as any[];
+    expect(filter).toMatchObject({ titleIsCustom: false, 'messages.role': { $ne: 'user' } });
+    expect(update).toEqual({ $set: { title: 'planning a trip to Lisbon' } });
+  });
+
+  it("still finds a persona that is not in the user's own list", async () => {
+    vi.mocked(Persona.find).mockResolvedValue([]);
+    vi.mocked(Persona.findById).mockResolvedValue(persona as any);
+    vi.mocked(streamChat).mockImplementation(async (opts: any) => {
+      opts.onEnd('ok');
+      return 'ok';
+    });
+
+    await handleChatStream('u1', 'c1', 'hello', fakeRes(), false);
+
+    expect(Persona.findById).toHaveBeenCalledWith('p1');
+    expect(streamChat).toHaveBeenCalled();
   });
 
   it('logs an error outcome with a null ttfb when the LLM fails before any token', async () => {

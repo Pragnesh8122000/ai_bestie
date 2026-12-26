@@ -61,6 +61,9 @@ export interface ConversationSummary {
 // side of this).
 export const VOICE_MODE_MAX_TOKENS = 220;
 
+/** How many of the latest messages the LLM sees on each turn. */
+const CONTEXT_MESSAGES = 20;
+
 /**
  * Sent to the LLM (never stored or shown) when the persona opens a brand-new
  * conversation itself. Providers need at least one user turn, and the
@@ -88,12 +91,15 @@ export async function handleChatStream(
   const startedAtMs = Date.now();
   const reqId = randomUUID();
 
-  // 1. Load conversation
-  const conversation = await Conversation.findOne({
-    _id: conversationId,
-    userId,
-    isArchived: false,
-  });
+  // 1. Load conversation and personas side by side. Only these three fields are
+  // needed here: leaving the messages out keeps a long history from being read,
+  // and from staying in memory for as long as the reply streams.
+  const [conversation, personas] = await Promise.all([
+    Conversation.findOne({ _id: conversationId, userId, isArchived: false }).select(
+      'personaId messageCount titleIsCustom',
+    ),
+    Persona.find({ userId }),
+  ]);
 
   if (!conversation) {
     res.status(404).json({ success: false, message: 'Conversation not found' });
@@ -101,7 +107,9 @@ export async function handleChatStream(
   }
 
   // 2. Load persona and assemble system prompt
-  const persona = await Persona.findById(conversation.personaId);
+  const persona =
+    personas.find((p) => p._id.equals(conversation.personaId)) ??
+    (await Persona.findById(conversation.personaId));
   if (!persona) {
     res.status(404).json({ success: false, message: 'Persona not found' });
     return;
@@ -136,11 +144,14 @@ export async function handleChatStream(
     // 3. Auto-title from the first user message. Guarded on "no user message
     // yet" (a persona greeting may already be there) so it can only match
     // before the push below, and on `titleIsCustom` so a manual rename is
-    // never overwritten. A no-match is the normal outcome after the first.
-    await Conversation.updateOne(
-      { _id: conversation._id, userId, titleIsCustom: false, 'messages.role': { $ne: 'user' } },
-      { $set: { title: deriveTitle(userMessage) } },
-    );
+    // never overwritten. Two or more messages always include one from the user
+    // (a greeting is only ever the first), so later turns skip the round trip.
+    if (!conversation.titleIsCustom && (conversation.messageCount ?? 0) <= 1) {
+      await Conversation.updateOne(
+        { _id: conversation._id, userId, titleIsCustom: false, 'messages.role': { $ne: 'user' } },
+        { $set: { title: deriveTitle(userMessage) } },
+      );
+    }
 
     // 4. Append the user message atomically and return the updated document.
     // Reusing the write result removes a separate database round trip from
@@ -159,11 +170,11 @@ export async function handleChatStream(
           lastMessagePreview: toPreview(userMessage),
         },
       },
-      { new: true },
+      { new: true, projection: { messages: { $slice: -CONTEXT_MESSAGES } } },
     );
 
     // 5. Build the context window from that updated document.
-    recentMessages = (refreshed?.getRecentMessages(20) || [])
+    recentMessages = (refreshed?.getRecentMessages(CONTEXT_MESSAGES) || [])
       .filter((m) => m.role === 'user' || m.role === 'assistant')
       .map((m) => ({
         role: m.role as 'user' | 'assistant',
