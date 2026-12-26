@@ -15,6 +15,8 @@ export interface VoiceTurnResult {
 export interface VoiceTurnSession {
   promise: Promise<VoiceTurnResult>;
   stop: () => void;
+  /** True while a recognizer is running, so words spoken now will be heard. */
+  isListening?: () => boolean;
 }
 
 export interface VoiceTurnTiming {
@@ -206,6 +208,7 @@ export function startVoiceTurn(
 
   return {
     promise,
+    isListening: () => !cancelled && recognition !== null,
     stop: () => {
       if (cancelled) return;
       cancelled = true;

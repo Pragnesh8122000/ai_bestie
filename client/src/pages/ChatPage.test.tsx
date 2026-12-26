@@ -419,7 +419,7 @@ describe('ChatPage drawer', () => {
     );
   });
 
-  it('stops a silent barge-in probe when the persona finishes, then listens normally', async () => {
+  it('stops a probe whose recognizer is not running when the persona finishes, then listens normally', async () => {
     const probeStop = vi.fn();
     vi.mocked(startVoiceTurn)
       .mockReturnValueOnce({ promise: new Promise(() => {}), stop: probeStop })
@@ -438,6 +438,105 @@ describe('ChatPage drawer', () => {
       useChatStore.setState({ avatarState: 'idle' });
     });
     expect(probeStop).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(startVoiceTurn).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(startVoiceTurn).mock.calls[1][3]).toBe(false);
+  });
+
+  /** Voice mode with a live probe listening over the reply, which then ends. */
+  async function endReplyOverLiveProbe(reply: string, heardDuringReply?: string) {
+    const probe = {
+      stop: vi.fn(),
+      hear: (_text: string) => {},
+      resolve: (_result: { transcript: string }) => {},
+    };
+    vi.mocked(startVoiceTurn)
+      .mockImplementationOnce((_onLevel, _maxMs, onInterim) => {
+        probe.hear = (text) => onInterim?.(text);
+        return {
+          promise: new Promise((resolve) => {
+            probe.resolve = resolve;
+          }),
+          stop: probe.stop,
+          isListening: () => true,
+        };
+      })
+      .mockImplementation(() => ({ promise: new Promise(() => {}), stop: vi.fn() }));
+    api.streamMessage.mockResolvedValue({ ok: true, body: new ReadableStream() });
+    const active = useChatStore.getState().activeConversation!;
+    useChatStore.setState({
+      activeConversation: {
+        ...active,
+        messages: [
+          { _id: 'r1', role: 'assistant', content: reply, timestamp: '2026-09-28T10:00:00.000Z' },
+        ],
+      },
+    });
+    render(<ChatPage />, { wrapper: MemoryRouter });
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Start voice chat' })[1]);
+    });
+    act(() => {
+      useChatStore.setState({ avatarState: 'speaking', isStreaming: false });
+    });
+    await waitFor(() => expect(startVoiceTurn).toHaveBeenCalledTimes(1));
+    if (heardDuringReply) act(() => probe.hear(heardDuringReply));
+    act(() => {
+      useChatStore.setState({ avatarState: 'idle' });
+    });
+    return probe;
+  }
+
+  const settle = (ms: number) =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    });
+
+  it('keeps a live, silent probe listening when the persona finishes, so quick answers are heard', async () => {
+    const probe = await endReplyOverLiveProbe('Do you want to talk about it?');
+    expect(screen.getByText(/is listening/i)).toBeInTheDocument();
+    await settle(600);
+    expect(probe.stop).not.toHaveBeenCalled();
+    expect(startVoiceTurn).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      probe.hear('yes please');
+      probe.resolve({ transcript: 'yes please' });
+    });
+    await waitFor(() =>
+      expect(api.streamMessage).toHaveBeenCalledWith(
+        'a',
+        'yes please',
+        expect.anything(),
+        true,
+        undefined,
+      ),
+    );
+  });
+
+  it('sends an answer that repeats a word of the reply once its echo has died away', async () => {
+    const probe = await endReplyOverLiveProbe('Do you want pizza or pasta?');
+    await settle(850);
+    await act(async () => {
+      probe.hear('pasta');
+      probe.resolve({ transcript: 'pasta' });
+    });
+    await waitFor(() => expect(api.streamMessage).toHaveBeenCalledTimes(1));
+    expect(api.streamMessage.mock.calls[0][1]).toBe('pasta');
+  });
+
+  it("does not send the tail of the persona's own voice heard right after it finishes", async () => {
+    const probe = await endReplyOverLiveProbe('Do you want pizza or pasta?');
+    await act(async () => {
+      probe.hear('or pasta');
+      probe.resolve({ transcript: 'or pasta' });
+    });
+    await settle(20);
+    expect(api.streamMessage).not.toHaveBeenCalled();
+  });
+
+  it("does not keep a probe that heard the persona's own voice during the reply", async () => {
+    const probe = await endReplyOverLiveProbe('Do you want pizza or pasta?', 'do you want pizza');
+    expect(probe.stop).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(startVoiceTurn).toHaveBeenCalledTimes(2));
     expect(vi.mocked(startVoiceTurn).mock.calls[1][3]).toBe(false);
   });
