@@ -2,6 +2,7 @@ import { OAuth2Client, TokenPayload } from 'google-auth-library';
 import { config } from '../config';
 import { AuthProvider, IUser, User } from '../models/User';
 import { AppError } from '../utils/errors';
+import { forgetSession } from '../utils/session';
 
 export interface GoogleIdentityVerifier {
   verify(credential: string, audience: string): Promise<TokenPayload | undefined>;
@@ -18,6 +19,7 @@ export interface GoogleUserRepository {
     authProviders: AuthProvider[];
   }): Promise<IUser>;
   touch(userId: string): Promise<IUser | null>;
+  forgetSession(userId: string): void;
 }
 
 const oauthClient = new OAuth2Client();
@@ -48,12 +50,15 @@ const repository: GoogleUserRepository = {
           authProviders: providers,
           lastLoginAt: new Date(),
         },
+        $unset: { password: 1 },
+        $inc: { tokenVersion: 1 },
       },
       { new: true, runValidators: true },
     ),
   create: (input) => User.create(input),
   touch: (userId) =>
     User.findByIdAndUpdate(userId, { $set: { lastLoginAt: new Date() } }, { new: true }),
+  forgetSession: (userId) => forgetSession(userId),
 };
 
 /**
@@ -127,16 +132,15 @@ export async function authenticateGoogleCredential(
       );
     }
 
-    const currentProviders = emailOwner.authProviders?.length
-      ? emailOwner.authProviders
-      : (['password'] as AuthProvider[]);
-    const providers = Array.from(new Set<AuthProvider>([...currentProviders, 'google']));
-
+    // Sign-up never proved that whoever set the password owns this address, and
+    // Google just did. So the first link drops the password and, in the same
+    // write, ends every session issued before it.
     try {
-      const linked = await users.link(emailOwner.id, subject, providers);
+      const linked = await users.link(emailOwner.id, subject, ['google']);
       if (!linked) {
         throw conflict('Unable to use this Google account', 'GOOGLE_IDENTITY_CONFLICT');
       }
+      users.forgetSession(emailOwner.id);
       return linked;
     } catch (error: any) {
       if (error instanceof AppError) throw error;

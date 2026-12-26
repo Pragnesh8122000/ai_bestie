@@ -25,7 +25,7 @@ import { requireAuth } from '../middleware/auth';
 import { globalErrorHandler } from './errors';
 import { generateToken } from './jwt';
 import { config } from '../config';
-import { clearSessionCacheForTests } from './session';
+import { clearSessionCacheForTests, forgetSession } from './session';
 import authRoutes from '../routes/auth';
 
 const ID = '64b7f0c2a1b2c3d4e5f60718';
@@ -69,6 +69,15 @@ describe('token revocation (F-014)', () => {
       .get('/private')
       .set('Cookie', `token=${generateToken(ID, 1)}`)
       .expect(200);
+  });
+
+  it('rejects the old token at once when another write changed the version', async () => {
+    users.set(ID, { tokenVersion: 0 });
+    const cookie = `token=${generateToken(ID, 0)}`;
+    await request(app).get('/private').set('Cookie', cookie).expect(200); // now cached
+    users.set(ID, { tokenVersion: 1 });
+    forgetSession(ID);
+    await request(app).get('/private').set('Cookie', cookie).expect(401);
   });
 
   it('keeps tokens issued before versioning valid (no forced sign-out on deploy)', async () => {

@@ -161,8 +161,10 @@ never accepts client-decoded claims.
 }
 ```
 
-The same verified Gmail or Workspace email may safely link an existing password
-account, returning `authProviders: ["password", "google"]`. A third-party email
+The same verified Gmail or Workspace email links an existing password account.
+Because sign-up does not verify email ownership, the first link removes the
+password, ends sessions issued before it, and returns
+`authProviders: ["google"]`. Accounts linked earlier keep both. A third-party email
 collision is not auto-linked because Google may not be authoritative for its
 current ownership; the endpoint returns `409 ACCOUNT_LINK_REQUIRED` and the
 existing password account remains unchanged.
