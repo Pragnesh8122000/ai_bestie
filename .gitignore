@@ -67,3 +67,6 @@ tests/load/.data/
 # Playwright output
 client/test-results/
 client/playwright-report/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
