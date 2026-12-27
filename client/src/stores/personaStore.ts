@@ -1,11 +1,5 @@
 import { create } from 'zustand';
-import {
-  personaApi,
-  Persona,
-  Archetype,
-  CreatePersonaInput,
-  UpdatePersonaInput,
-} from '../api/persona';
+import { personaApi, Persona, Archetype, UpdatePersonaInput } from '../api/persona';
 
 interface PersonaState {
   personas: Persona[];
@@ -16,7 +10,6 @@ interface PersonaState {
 
   fetchArchetypes: () => Promise<void>;
   fetchPersonas: () => Promise<void>;
-  createPersona: (data: CreatePersonaInput) => Promise<Persona>;
   updatePersona: (id: string, data: UpdatePersonaInput) => Promise<Persona>;
   deletePersona: (id: string) => Promise<void>;
   setActivePersona: (id: string) => void;
@@ -24,6 +17,7 @@ interface PersonaState {
   clearError: () => void;
 }
 
+// Bumped on sign-in and sign-out, so a late list can't restore another account's personas.
 let personaSessionId = 0;
 
 export const usePersonaStore = create<PersonaState>((set) => ({
@@ -60,49 +54,24 @@ export const usePersonaStore = create<PersonaState>((set) => ({
     }
   },
 
-  createPersona: async (data: CreatePersonaInput) => {
-    const session = personaSessionId;
-    try {
-      set({ isLoading: true, error: null });
-      const response = await personaApi.create(data);
-      const persona = response.data.data.persona;
-      if (session !== personaSessionId) return persona;
-      set((state) => ({
-        personas: [...state.personas, persona],
-        activePersonaId: persona.id,
-        isLoading: false,
-      }));
-      return persona;
-    } catch (error: any) {
-      if (session !== personaSessionId) throw error;
-      set({ error: error.response?.data?.message || 'Failed to create persona', isLoading: false });
-      throw error;
-    }
-  },
-
   updatePersona: async (id: string, data: UpdatePersonaInput) => {
-    const session = personaSessionId;
     try {
       set({ error: null });
       const response = await personaApi.update(id, data);
       const updated = response.data.data.persona;
-      if (session !== personaSessionId) return updated;
       set((state) => ({
         personas: state.personas.map((p) => (p.id === id ? updated : p)),
       }));
       return updated;
     } catch (error: any) {
-      if (session !== personaSessionId) throw error;
       set({ error: error.response?.data?.message || 'Failed to update persona' });
       throw error;
     }
   },
 
   deletePersona: async (id: string) => {
-    const session = personaSessionId;
     try {
       await personaApi.delete(id);
-      if (session !== personaSessionId) return;
       set((state) => ({
         personas: state.personas.filter((p) => p.id !== id),
         activePersonaId:
@@ -111,7 +80,6 @@ export const usePersonaStore = create<PersonaState>((set) => ({
             : state.activePersonaId,
       }));
     } catch (error: any) {
-      if (session !== personaSessionId) throw error;
       set({ error: error.response?.data?.message || 'Failed to delete persona' });
       throw error;
     }

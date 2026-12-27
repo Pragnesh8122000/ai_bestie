@@ -5,11 +5,18 @@ import { config } from '../config/index';
 export class AppError extends Error {
   statusCode: number;
   isOperational: boolean;
+  code?: string;
 
-  constructor(message: string, statusCode: number = 500, isOperational: boolean = true) {
+  constructor(
+    message: string,
+    statusCode: number = 500,
+    isOperational: boolean = true,
+    code?: string,
+  ) {
     super(message);
     this.statusCode = statusCode;
     this.isOperational = isOperational;
+    this.code = code;
     Error.captureStackTrace(this, this.constructor);
   }
 }
@@ -28,22 +35,18 @@ export const globalErrorHandler = (
   res: Response,
   _next: NextFunction,
 ): void => {
+  // A response already under way (audio or SSE) can only be closed.
   if (res.headersSent || res.destroyed) {
+    console.error('Error after the response started:', err.name);
     if (!res.writableEnded) res.end();
     return;
   }
-  if ((err as any).type === 'entity.too.large') {
-    res.status(413).json({ success: false, message: 'Message is too large.' });
-    return;
-  }
-  if ((err as any).type === 'entity.parse.failed') {
-    res.status(400).json({ success: false, message: 'Invalid request data.' });
-    return;
-  }
+
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       success: false,
       message: err.message,
+      ...(err.code ? { code: err.code } : {}),
     });
     return;
   }
@@ -57,6 +60,26 @@ export const globalErrorHandler = (
       message: 'Validation error',
       errors: err.errors.map((e) => ({ field: e.path.join('.'), message: e.message })),
     });
+    return;
+  }
+
+  if ((err as any).type === 'entity.too.large' || (err as any).status === 413) {
+    res.status(413).json({
+      success: false,
+      message: 'Upload is too large.',
+      code: 'UPLOAD_TOO_LARGE',
+    });
+    return;
+  }
+
+  // Malformed JSON body (body-parser) or a malformed ObjectId in a route
+  // param (Mongoose CastError): client mistakes, not server faults (F-011).
+  if ((err as any).type === 'entity.parse.failed') {
+    res.status(400).json({ success: false, message: 'Malformed JSON body.', code: 'BAD_JSON' });
+    return;
+  }
+  if (err.name === 'CastError') {
+    res.status(400).json({ success: false, message: 'Invalid id.', code: 'BAD_ID' });
     return;
   }
 

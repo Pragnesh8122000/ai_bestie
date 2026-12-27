@@ -11,20 +11,28 @@ Production:   https://api.aibestie.com/api
 
 ## Authentication
 
-All endpoints except `/auth/register` and `/auth/login` require a valid JWT cookie.
+All endpoints except `/auth/register`, `/auth/login`, `/auth/google`, and the
+documented public catalog endpoints require a valid JWT cookie.
 
 ```
 Cookie: token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ```
 
 **Unauthorized response:**
+
 ```json
 { "success": false, "message": "Authentication required" }
 ```
 
 **Rate limits:**
+
 - Auth routes: 5 requests per 10 minutes per IP
-- API routes: 10 requests per 10 seconds per user
+- Non-generation API routes: 10 requests per 10 seconds per authenticated user, or per IP when unauthenticated
+- Chat generation: 20 requests per minute per authenticated user
+
+Conversation list/history requests never spend a chat-generation allowance.
+The stream endpoint is excluded from the generic API bucket and enforced once
+by the chat limiter.
 
 ---
 
@@ -35,6 +43,7 @@ Cookie: token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 Create a new account.
 
 **Request:**
+
 ```json
 {
   "name": "Jane Doe",
@@ -44,6 +53,7 @@ Create a new account.
 ```
 
 **Response (201):**
+
 ```json
 {
   "success": true,
@@ -51,13 +61,15 @@ Create a new account.
     "user": {
       "id": "64f1a2b3c4d5e6f7a8b9c0d1",
       "name": "Jane Doe",
-      "email": "jane@example.com"
+      "email": "jane@example.com",
+      "authProviders": ["password"]
     }
   }
 }
 ```
 
 **Error (409):**
+
 ```json
 {
   "success": false,
@@ -66,6 +78,7 @@ Create a new account.
 ```
 
 **Error (400) — Validation:**
+
 ```json
 {
   "success": false,
@@ -86,6 +99,7 @@ Sets `token` HTTP-only cookie on success.
 Authenticate an existing user.
 
 **Request:**
+
 ```json
 {
   "email": "jane@example.com",
@@ -94,6 +108,7 @@ Authenticate an existing user.
 ```
 
 **Response (200):**
+
 ```json
 {
   "success": true,
@@ -101,13 +116,15 @@ Authenticate an existing user.
     "user": {
       "id": "64f1a2b3c4d5e6f7a8b9c0d1",
       "name": "Jane Doe",
-      "email": "jane@example.com"
+      "email": "jane@example.com",
+      "authProviders": ["password"]
     }
   }
 }
 ```
 
 **Error (401):**
+
 ```json
 { "success": false, "message": "Invalid email or password" }
 ```
@@ -116,11 +133,60 @@ Sets `token` HTTP-only cookie on success.
 
 ---
 
+### POST /api/auth/google
+
+Verify a Google Identity Services ID token and create, resolve, or safely link
+the local user. The server validates the token against `GOOGLE_CLIENT_ID`; it
+never accepts client-decoded claims.
+
+**Request:**
+
+```json
+{ "credential": "eyJhbGciOiJSUzI1NiIs..." }
+```
+
+**Response (200):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "user": {
+      "id": "64f1a2b3c4d5e6f7a8b9c0d1",
+      "name": "Jane Doe",
+      "email": "jane@gmail.com",
+      "authProviders": ["google"]
+    }
+  }
+}
+```
+
+The same verified Gmail or Workspace email links an existing password account.
+Because sign-up does not verify email ownership, the first link removes the
+password, ends sessions issued before it, and returns
+`authProviders: ["google"]`. Accounts linked earlier keep both. A third-party email
+collision is not auto-linked because Google may not be authoritative for its
+current ownership; the endpoint returns `409 ACCOUNT_LINK_REQUIRED` and the
+existing password account remains unchanged.
+
+| Status | Code                        | Meaning                                            |
+| ------ | --------------------------- | -------------------------------------------------- |
+| 401    | `INVALID_GOOGLE_CREDENTIAL` | Token verification failed                          |
+| 401    | `UNVERIFIED_GOOGLE_EMAIL`   | Token lacks a verified email or stable subject     |
+| 409    | `ACCOUNT_LINK_REQUIRED`     | Existing third-party email must use password login |
+| 409    | `GOOGLE_IDENTITY_CONFLICT`  | Subject/email is already linked incompatibly       |
+| 503    | `GOOGLE_AUTH_UNAVAILABLE`   | Server client ID is not configured                 |
+
+Sets the same `token` HTTP-only cookie as password login.
+
+---
+
 ### POST /api/auth/logout
 
 Clear the authentication cookie.
 
 **Response (200):**
+
 ```json
 { "success": true, "message": "Logged out successfully" }
 ```
@@ -132,6 +198,7 @@ Clear the authentication cookie.
 Get the currently authenticated user.
 
 **Response (200):**
+
 ```json
 {
   "success": true,
@@ -140,6 +207,7 @@ Get the currently authenticated user.
       "id": "64f1a2b3c4d5e6f7a8b9c0d1",
       "name": "Jane Doe",
       "email": "jane@example.com",
+      "authProviders": ["password", "google"],
       "activePersonaId": "64f2a3b4c5d6e7f8a9b0c1d2"
     }
   }
@@ -155,11 +223,13 @@ Get the currently authenticated user.
 List all avatars, optionally filtered by category.
 
 **Query Parameters:**
-| Param | Type | Description |
-|-------|------|-------------|
-| `category` | string | Filter: `mentor`, `friend`, `therapist`, `coach` |
+
+| Param      | Type   | Description                                      |
+| ---------- | ------ | ------------------------------------------------ |
+| `category` | string | Filter: `mentor`, `friend`                       |
 
 **Response (200):**
+
 ```json
 {
   "success": true,
@@ -183,6 +253,7 @@ List all avatars, optionally filtered by category.
 Get a single avatar by ID.
 
 **Response (200):**
+
 ```json
 {
   "success": true,
@@ -198,6 +269,7 @@ Get a single avatar by ID.
 ```
 
 **Error (404):**
+
 ```json
 { "success": false, "message": "Avatar not found" }
 ```
@@ -206,13 +278,14 @@ Get a single avatar by ID.
 
 ## Persona Routes
 
-All persona routes require authentication.
+All persona routes require authentication, except `GET /api/personas/archetypes`, which is public (guests can browse archetypes without signing in).
 
 ### GET /api/personas/archetypes
 
 Get all available archetype configurations.
 
 **Response (200):**
+
 ```json
 {
   "success": true,
@@ -223,7 +296,13 @@ Get all available archetype configurations.
         "displayName": "The Mentor",
         "corePurpose": "Guide, challenge, and inspire through wisdom...",
         "voiceStyle": "Calm authority. Uses analogies...",
-        "defaultTraits": { "directness": 7, "warmth": 6, "proactivity": 7, "depth": 8, "accountability": 7 },
+        "defaultTraits": {
+          "directness": 7,
+          "warmth": 6,
+          "proactivity": 7,
+          "depth": 8,
+          "accountability": 7
+        },
         "traitRanges": {
           "directness": { "min": 5, "max": 9 },
           "warmth": { "min": 4, "max": 8 },
@@ -244,6 +323,7 @@ Get all available archetype configurations.
 List the authenticated user's personas.
 
 **Response (200):**
+
 ```json
 {
   "success": true,
@@ -254,7 +334,13 @@ List the authenticated user's personas.
         "name": "Atlas",
         "archetype": "mentor",
         "avatarId": "mentor-male-01",
-        "traits": { "directness": 7, "warmth": 6, "proactivity": 7, "depth": 8, "accountability": 7 },
+        "traits": {
+          "directness": 7,
+          "warmth": 6,
+          "proactivity": 7,
+          "depth": 8,
+          "accountability": 7
+        },
         "createdAt": "2024-01-15T10:30:00Z"
       }
     ]
@@ -266,40 +352,16 @@ List the authenticated user's personas.
 
 ### POST /api/personas
 
-Create a new persona.
+Persona creation is disabled for the current release. Existing persona records
+are preserved and remain available through the list/get/update routes.
 
-**Request:**
+**Response (405):**
+
 ```json
 {
-  "name": "Atlas",
-  "archetype": "mentor",
-  "avatarId": "mentor-male-01",
-  "traits": {
-    "directness": 8,
-    "warmth": 5,
-    "proactivity": 7,
-    "depth": 9,
-    "accountability": 7
-  }
-}
-```
-
-Traits outside the archetype's range are automatically clamped on save.
-
-**Response (201):**
-```json
-{
-  "success": true,
-  "data": {
-    "persona": {
-      "id": "64f2a3b4c5d6e7f8a9b0c1d2",
-      "name": "Atlas",
-      "archetype": "mentor",
-      "avatarId": "mentor-male-01",
-      "traits": { "directness": 8, "warmth": 5, "proactivity": 7, "depth": 9, "accountability": 7 },
-      "createdAt": "2024-01-15T10:30:00Z"
-    }
-  }
+  "success": false,
+  "code": "PERSONA_CREATION_DISABLED",
+  "message": "Persona creation is not available in this release. Choose an existing persona."
 }
 ```
 
@@ -310,6 +372,7 @@ Traits outside the archetype's range are automatically clamped on save.
 Get a single persona.
 
 **Response (200):**
+
 ```json
 {
   "success": true,
@@ -332,6 +395,7 @@ Get a single persona.
 Update a persona's name, avatar, or traits. Traits are clamped to archetype ranges.
 
 **Request:**
+
 ```json
 {
   "traits": { "directness": 9, "warmth": 3 }
@@ -347,6 +411,7 @@ Update a persona's name, avatar, or traits. Traits are clamped to archetype rang
 Delete a persona.
 
 **Response (200):**
+
 ```json
 { "success": true, "message": "Persona deleted" }
 ```
@@ -362,6 +427,7 @@ All conversation routes require authentication.
 List the authenticated user's conversations, sorted by most recent.
 
 **Response (200):**
+
 ```json
 {
   "success": true,
@@ -387,6 +453,7 @@ List the authenticated user's conversations, sorted by most recent.
 Create a new conversation.
 
 **Request:**
+
 ```json
 {
   "personaId": "64f2a3b4c5d6e7f8a9b0c1d2",
@@ -396,6 +463,7 @@ Create a new conversation.
 ```
 
 **Response (201):**
+
 ```json
 {
   "success": true,
@@ -413,11 +481,25 @@ Create a new conversation.
 
 ---
 
+### POST /api/conversations/persona/:personaId/open
+
+Switch to an existing user-owned persona. Returns that persona's most recently
+active non-archived conversation, or creates exactly one first conversation if
+none exists. It never creates or modifies a persona.
+
+**Response (200):** Same conversation/persona detail shape as
+`GET /api/conversations/:id`.
+
+**Error (404):** The persona does not exist or does not belong to the signed-in user.
+
+---
+
 ### GET /api/conversations/:id
 
 Get a conversation with all messages.
 
 **Response (200):**
+
 ```json
 {
   "success": true,
@@ -442,10 +524,22 @@ Get a conversation with all messages.
       ],
       "createdAt": "2024-01-15T10:30:00Z",
       "lastMessageAt": "2024-01-15T10:31:05Z"
+    },
+    "persona": {
+      "id": "64f2a3b4c5d6e7f8a9b0c1d2",
+      "name": "Atlas",
+      "archetype": "mentor",
+      "avatarId": "mentor-male-01",
+      "traits": { "directness": 7, "warmth": 6, "proactivity": 7, "depth": 8, "accountability": 7 },
+      "createdAt": "2024-01-15T10:30:00Z",
+      "updatedAt": "2024-01-15T10:30:00Z"
     }
   }
 }
 ```
+
+Includes the conversation's own persona (not necessarily the user's default), so the client can
+display the correct name and archetype after a hard refresh.
 
 ---
 
@@ -454,6 +548,7 @@ Get a conversation with all messages.
 Send a message and receive a streaming response via Server-Sent Events.
 
 **Request:**
+
 ```json
 {
   "message": "I'm thinking about changing careers"
@@ -463,6 +558,7 @@ Send a message and receive a streaming response via Server-Sent Events.
 **Response:** `Content-Type: text/event-stream`
 
 SSE events in order:
+
 ```
 data: {"type":"state","state":"thinking"}
 
@@ -480,8 +576,16 @@ data: {"type":"done","messageId":"msg_1705312265000"}
 ```
 
 **Error events:**
+
+`code` is only present for provider-chain failures (see
+`LlmProviderError` in `server/src/services/llmService.ts`); a timeout or
+unexpected error omits it.
+
 ```
-data: {"type":"error","message":"Failed to generate response"}
+data: {"type":"error","message":"AI providers are busy right now. Please try again in a minute.","code":"LLM_BUSY"}
+data: {"type":"error","message":"AI providers are temporarily unavailable. Please try again shortly.","code":"LLM_UNAVAILABLE"}
+data: {"type":"error","message":"AI service configuration needs attention. Please contact the app owner.","code":"LLM_CONFIGURATION"}
+data: {"type":"error","message":"Reply timed out. Please try again."}
 ```
 
 ---
@@ -491,11 +595,13 @@ data: {"type":"error","message":"Failed to generate response"}
 Delete a conversation.
 
 **Response (200):**
+
 ```json
 { "success": true, "message": "Conversation deleted" }
 ```
 
 **Error (404):**
+
 ```json
 { "success": false, "message": "Conversation not found" }
 ```
@@ -516,11 +622,13 @@ All errors follow this structure:
 }
 ```
 
-| Status | When |
-|--------|------|
-| 400 | Zod validation failure, Mongoose validation error |
-| 401 | Missing/invalid JWT, expired token |
-| 404 | Resource not found |
-| 409 | Duplicate email on register |
-| 429 | Rate limit exceeded |
-| 500 | Unexpected server error |
+| Status | When                                               |
+| ------ | -------------------------------------------------- |
+| 400    | Zod validation failure, Mongoose validation error  |
+| 401    | Missing/invalid JWT, expired token                 |
+| 404    | Resource not found                                 |
+| 409    | Duplicate email on register                        |
+| 413    | Voice clip duration/body exceeds configured bounds |
+| 415    | Unsupported voice audio format                     |
+| 429    | Rate limit exceeded                                |
+| 500    | Unexpected server error                            |

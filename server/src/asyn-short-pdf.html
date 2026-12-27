@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Node.js Promises & Async/Await — Summary Notes</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+        max-width: 800px;
+        margin: 40px auto;
+        padding: 0 20px;
+        line-height: 1.5;
+        color: #111;
+      }
+      h1 {
+        font-size: 24px;
+        border-bottom: 2px solid #333;
+        padding-bottom: 8px;
+      }
+      h2 {
+        font-size: 18px;
+        margin-top: 24px;
+        color: #222;
+      }
+      code {
+        background: #f4f4f4;
+        padding: 2px 5px;
+        border-radius: 4px;
+        font-family: Consolas, Monaco, monospace;
+        font-size: 0.95em;
+      }
+      pre {
+        background: #f4f4f4;
+        padding: 12px;
+        border-radius: 6px;
+        overflow-x: auto;
+        font-size: 0.9em;
+        line-height: 1.4;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 10px;
+      }
+      th,
+      td {
+        border: 1px solid #ccc;
+        padding: 8px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #eee;
+      }
+      .footer {
+        margin-top: 30px;
+        font-size: 0.9em;
+        color: #555;
+        border-top: 1px solid #ccc;
+        padding-top: 10px;
+      }
+      @media print {
+        body {
+          margin: 20px;
+        }
+        .no-print {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Node.js Promises, Async/Await & CPU Work — Summary Notes</h1>
+    <p>
+      <strong>Context:</strong> Does a Promise move CPU-heavy work off the main thread? How does
+      async/await behave in Node.js?
+    </p>
+
+    <h2>1. Key Question</h2>
+    <ul>
+      <li>
+        <strong>No.</strong> A Promise is a notification system: “I’ll give you a result later.” It
+        does <strong>not</strong> create a thread.
+      </li>
+      <li>CPU-heavy JavaScript still runs on Node’s single main thread.</li>
+      <li>
+        Wrapping CPU work in a Promise or using <code>await</code> does <strong>not</strong> move it
+        off the main thread.
+      </li>
+    </ul>
+
+    <h2>2. What actually moves CPU work off the main thread?</h2>
+    <ul>
+      <li><code>worker_threads</code> in Node.js.</li>
+      <li>Child processes for heavier isolation.</li>
+      <li>
+        Some Node APIs use the libuv threadpool for I/O (e.g., <code>fs</code>), but that’s the API
+        doing it — not the Promise.
+      </li>
+    </ul>
+
+    <pre><code>// main.js
+const { Worker } = require('worker_threads');
+
+function runHeavy() {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker('./heavy.js');
+    worker.on('message', resolve);
+    worker.on('error', reject);
+  });
+}
+
+async function main() {
+  const result = await runHeavy(); // main thread stays free
+  console.log(result);
+}
+
+main();
+</code></pre>
+
+    <h2>3. Getting the worker result</h2>
+    <ul>
+      <li>
+        Right after calling the worker function, you get a <strong>pending Promise</strong>, not the
+        value.
+      </li>
+      <li>Use <code>await</code> or <code>.then()</code> to get the value later.</li>
+      <li>Do not use the Promise as if it were the result.</li>
+      <li>
+        Do not busy-wait (<code>while (!done) {}</code>) — it blocks the event loop and can
+        deadlock.
+      </li>
+    </ul>
+
+    <h2>4. Async functions & await</h2>
+    <ul>
+      <li>An <code>async</code> function <strong>always returns a Promise</strong>.</li>
+      <li>
+        Its body runs <strong>synchronously until the first <code>await</code></strong
+        >.
+      </li>
+      <li><code>await</code> always yields, even for non-Promise values.</li>
+      <li>Event loop order: <strong>sync code → microtasks → macrotasks</strong>.</li>
+    </ul>
+
+    <pre><code>async function f() {
+  console.log('1');
+  await null;       // suspends, queues continuation as microtask
+  console.log('3');
+}
+
+console.log('2');
+f();
+console.log('4');
+setTimeout(() => console.log('5'), 0);
+
+// Output: 2, 1, 4, 3, 5
+</code></pre>
+
+    <h2>5. Senior-level nuances</h2>
+    <ul>
+      <li>
+        <strong>return await vs return:</strong> <code>return await p</code> inside
+        <code>try/catch</code> catches rejection; <code>return p</code> does not.
+      </li>
+      <li>
+        <strong>Promise adoption:</strong> returning a Promise from an async function flattens it.
+      </li>
+      <li>
+        <strong>Unhandled rejections:</strong> ignoring an async function’s returned Promise can
+        crash or warn in Node.
+      </li>
+      <li>
+        <strong>No threading:</strong> async/await is cooperative scheduling on one thread.
+        CPU-heavy sync loops still block.
+      </li>
+      <li><strong>Microtask starvation:</strong> endless microtasks can starve timers and I/O.</li>
+      <li><strong>Top-level await:</strong> available in ES modules.</li>
+    </ul>
+
+    <h2>6. BFF recap</h2>
+    <table>
+      <tr>
+        <th>Concept</th>
+        <th>Meaning</th>
+      </tr>
+      <tr>
+        <td>Promise</td>
+        <td>“I’ll tell you later.” Schedules callbacks. Does not create a thread.</td>
+      </tr>
+      <tr>
+        <td>Async function</td>
+        <td>Always returns a Promise. Runs synchronously until the first <code>await</code>.</td>
+      </tr>
+      <tr>
+        <td><code>await</code></td>
+        <td>Pauses the current async function and yields to the microtask queue.</td>
+      </tr>
+      <tr>
+        <td>Worker thread</td>
+        <td>Actual separate thread for CPU-heavy JavaScript.</td>
+      </tr>
+      <tr>
+        <td>CPU-heavy work</td>
+        <td>Use <code>worker_threads</code>, not just Promises.</td>
+      </tr>
+      <tr>
+        <td>Getting the result</td>
+        <td>Use <code>await</code> or <code>.then()</code>. Never busy-wait.</td>
+      </tr>
+    </table>
+
+    <div class="footer">
+      <p>
+        <strong>How to make the PDF:</strong> Save this as <code>node-promises-notes.html</code> →
+        open in Chrome/Edge → Print → Destination: Save as PDF.
+      </p>
+    </div>
+  </body>
+</html>

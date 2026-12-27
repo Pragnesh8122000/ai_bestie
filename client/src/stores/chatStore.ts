@@ -1,8 +1,12 @@
 import { create } from 'zustand';
 import { conversationApi, Conversation, Message } from '../api/conversation';
 import { speakChunk, beginSpeech, stopSpeaking, setTtsStateListener } from '../utils/speech';
+import { isSpeechActive } from '../utils/tts';
 import { deriveTitle, toPreview, DEFAULT_TITLE } from '../utils/conversation';
-import { takeSpeech } from '../utils/speechText';
+import { SpeechChunker } from '../utils/speechChunker';
+import { createVoiceTurnLatencyTrace, type VoiceTurnLatencyTrace } from '../utils/voiceLatency';
+import { finishActiveVoiceTrace, setActiveVoiceTrace } from '../utils/voiceTrace';
+import type { VoiceTurnTiming } from '../utils/voiceCapture';
 import { usePersonaStore, resetPersonaSession } from './personaStore';
 
 type AvatarState = 'idle' | 'thinking' | 'speaking' | 'listening';
@@ -25,17 +29,23 @@ interface ChatState {
 
   fetchConversations: (opts?: { append?: boolean }) => Promise<void>;
   openDefaultConversation: () => Promise<void>;
-  openConversation: (id: string) => Promise<void>;
   switchConversation: (id: string) => Promise<void>;
   createConversation: (personaId: string, avatarId: string, title?: string) => Promise<string>;
+  openPersonaConversation: (personaId: string) => Promise<string | null>;
   startNewConversation: () => Promise<string | null>;
   renameConversation: (id: string, title: string) => Promise<void>;
   deleteConversation: (id: string) => Promise<void>;
   setSidebarOpen: (open: boolean) => void;
-  sendMessage: (content: string) => Promise<void>;
+  sendMessage: (
+    content: string,
+    opts?: { voiceMode?: boolean; voiceTiming?: VoiceTurnTiming },
+  ) => Promise<void>;
+  /** The persona opens an empty active conversation itself (once). */
+  greet: (opts?: { voiceMode?: boolean }) => Promise<void>;
   abortStream: () => void;
   clearError: () => void;
   toggleTts: () => void;
+  setTtsEnabled: (enabled: boolean) => void;
 }
 
 // Per-stream controller + watchdog. Held at module scope so the store actions
@@ -47,13 +57,16 @@ let streamId = 0;
 // Monotonic id for conversation loads, so a slow GET for conversation A can't
 // overwrite a faster GET for B when the user switches rapidly.
 let loadId = 0;
+// Bumped on sign-in and sign-out, so a response for the previous account is dropped.
 let sessionId = 0;
-// Raw (still-Markdown) text accumulated for TTS during the current stream.
-// Transient, not reactive. `takeSpeech` decides when enough has arrived to
-// speak and strips the syntax before it reaches the voice.
-let ttsSentenceBuffer = '';
+let currentVoiceTrace: VoiceTurnLatencyTrace | null = null;
+// Conversations whose greeting was already requested this page load.
+const greetingRequested = new Set<string>();
 
 const WATCHDOG_MS = 60_000; // abort if no chunk arrives for 60s
+// The text is complete but its audio has not started: how long to hold the
+// floor before listening again anyway (the voice service may be stuck).
+const FIRST_AUDIO_MAX_MS = 8_000;
 
 function clearWatchdog(): void {
   if (watchdog) {
@@ -71,6 +84,344 @@ function sortByRecency(conversations: Conversation[]): Conversation[] {
   return [...conversations].sort(
     (a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime(),
   );
+}
+
+/**
+ * Stream one assistant reply into the active conversation. `content: null`
+ * is the persona's greeting: it opens an empty conversation itself, with no
+ * user message, and fails silently (the user can simply speak first).
+ */
+async function streamReply(
+  content: string | null,
+  opts?: { voiceMode?: boolean; voiceTiming?: VoiceTurnTiming },
+): Promise<void> {
+  const set = useChatStore.setState;
+  const getState = useChatStore.getState;
+  const { activeConversation, isStreaming } = getState();
+  const isGreeting = content === null;
+  // A greeting is spoken only if TTS was already on when it started: voice
+  // mode opened mid-greeting replays it whole instead of speaking a tail.
+  const greetingSpoken = isGreeting && getState().ttsEnabled;
+  const shouldSpeak = () => (isGreeting ? greetingSpoken : getState().ttsEnabled);
+  // Single-flight at the state boundary, not just the disabled button. Two
+  // same-tick UI events must never emit duplicate generation requests.
+  if (!activeConversation || isStreaming || (!isGreeting && !content.trim())) return;
+
+  // Pin the conversation this stream belongs to — the user may switch away
+  // mid-reply, and none of the callbacks below may touch the new one.
+  const convId = activeConversation.id;
+  const wasEmpty = (activeConversation.messages?.length ?? 0) === 0;
+  const originalTitle = activeConversation.title;
+
+  const myStreamId = ++streamId;
+  const controller = new AbortController();
+  currentController = controller;
+
+  // Add user message optimistically (a greeting has none: the persona speaks first)
+  const userMessage: Message | null = isGreeting
+    ? null
+    : {
+        _id: `client_${myStreamId}_${Date.now()}`,
+        role: 'user',
+        content,
+        timestamp: new Date().toISOString(),
+      };
+
+  set((state) => ({
+    activeConversation:
+      state.activeConversation && userMessage
+        ? {
+            ...state.activeConversation,
+            messages: [...state.activeConversation.messages, userMessage],
+          }
+        : state.activeConversation,
+    avatarState: 'thinking',
+    isStreaming: true,
+    streamingContent: '',
+    error: null,
+  }));
+
+  // First message of a conversation names it — mirror the server's title
+  // derivation locally so the sidebar row updates without a refetch.
+  if (wasEmpty && !isGreeting) {
+    const conversation = getState().conversations.find((c) => c.id === convId);
+    if (conversation && !conversation.titleIsCustom) {
+      const title = deriveTitle(content);
+      set((state) => ({
+        conversations: state.conversations.map((c) => (c.id === convId ? { ...c, title } : c)),
+        activeConversation:
+          state.activeConversation?.id === convId
+            ? { ...state.activeConversation, title }
+            : state.activeConversation,
+      }));
+    }
+  }
+
+  // Reset TTS for the new reply. The chunker turns this stream's raw
+  // (still-Markdown) tokens into speakable chunks, sized so each can be
+  // synthesized while the previous one plays.
+  const chunker = new SpeechChunker();
+  currentVoiceTrace?.cancel();
+  const voiceTrace = opts?.voiceTiming ? createVoiceTurnLatencyTrace(opts.voiceTiming) : null;
+  currentVoiceTrace = voiceTrace;
+  const stageTrace = opts?.voiceTiming?.trace ?? null;
+  stageTrace?.mark('chat.send');
+  beginSpeech(
+    voiceTrace
+      ? () => {
+          voiceTrace.markFirstTtsAudio();
+          if (currentVoiceTrace === voiceTrace) currentVoiceTrace = null;
+        }
+      : undefined,
+  );
+  // After beginSpeech: it closes the previous reply's trace as 'aborted'.
+  setActiveVoiceTrace(stageTrace);
+
+  const resetWatchdog = () => {
+    clearWatchdog();
+    watchdog = setTimeout(() => {
+      // Connection stalled — abort and surface a friendly error.
+      if (myStreamId !== streamId) return;
+      controller.abort();
+      // The turn is handed back, so nothing may still play into the microphone.
+      stopSpeaking();
+      set({
+        error: 'Connection stalled. Please try again.',
+        avatarState: 'idle',
+        isStreaming: false,
+        streamingContent: '',
+      });
+    }, WATCHDOG_MS);
+  };
+  resetWatchdog();
+
+  // A reply is over only when the server says so (`done` or `error`).
+  let completed = false;
+
+  try {
+    const response = isGreeting
+      ? await conversationApi.streamGreeting(convId, controller.signal, opts?.voiceMode)
+      : await conversationApi.streamMessage(
+          convId,
+          content,
+          controller.signal,
+          opts?.voiceMode,
+          stageTrace?.id,
+        );
+    stageTrace?.mark('chat.headers');
+
+    if (!response.ok) {
+      // This stream uses fetch, so the axios 401 handler never sees it.
+      if (response.status === 401) window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+      let message = `Message request failed (${response.status})`;
+      try {
+        const body = await response.json();
+        if (typeof body?.message === 'string') message = body.message;
+      } catch {
+        // Non-JSON proxy errors still retain the status-aware fallback.
+      }
+      const rejected = new Error(message) as Error & { requestRejected: boolean };
+      rejected.requestRejected = true;
+      throw rejected;
+    }
+
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('No readable stream');
+
+    const decoder = new TextDecoder();
+    let assistantContent = '';
+    let buffer = '';
+
+    while (true) {
+      if (myStreamId !== streamId) break; // a newer stream superseded this one
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (myStreamId !== streamId) break;
+
+      resetWatchdog();
+
+      buffer += decoder.decode(value, { stream: true });
+
+      // Parse SSE lines
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || ''; // Keep incomplete line in buffer
+
+      for (const line of lines) {
+        if (myStreamId !== streamId) return;
+        // Anything after the terminal event (a repeated `done`) is ignored.
+        if (completed) break;
+        if (!line.startsWith('data: ')) continue;
+        const data = line.slice(6).trim();
+        if (!data || data.startsWith(':')) continue;
+        stageTrace?.mark('chat.first_event');
+
+        try {
+          const event = JSON.parse(data);
+
+          switch (event.type) {
+            case 'state':
+              // When TTS is on, the orb's speaking and idle states are driven
+              // by actual audio start/stop (see setTtsStateListener below).
+              // The server's "idle" only means the text is complete, which is
+              // often before, or in the middle of, its audio.
+              if (event.state !== 'thinking' && shouldSpeak()) break;
+              set({ avatarState: event.state });
+              break;
+
+            case 'token':
+              voiceTrace?.markFirstLlmToken();
+              stageTrace?.mark('chat.first_token');
+              assistantContent += event.content;
+              set({ streamingContent: assistantContent });
+              if (shouldSpeak()) {
+                // The chunker keeps constructs like fenced blocks whole,
+                // strips the Markdown so the voice speaks words rather than
+                // asterisks, and sizes each chunk so it is synthesized
+                // before the previous one finishes playing.
+                for (const speech of chunker.push(event.content)) speakChunk(speech);
+              }
+              break;
+
+            case 'done': {
+              completed = true;
+              stageTrace?.mark('chat.done');
+              // Flush any remaining buffered text, including a trailing
+              // fragment with no sentence end.
+              if (shouldSpeak()) {
+                for (const speech of chunker.flush()) speakChunk(speech);
+              }
+              const assistantMessage: Message = {
+                _id: event.messageId,
+                role: 'assistant',
+                content: assistantContent,
+                timestamp: new Date().toISOString(),
+              };
+              const now = new Date().toISOString();
+
+              set((state) => ({
+                // Only append if the user is still looking at this conversation.
+                activeConversation:
+                  state.activeConversation?.id === convId
+                    ? {
+                        ...state.activeConversation,
+                        messages: [...state.activeConversation.messages, assistantMessage],
+                        lastMessageAt: now,
+                      }
+                    : state.activeConversation,
+                // The list entry updates regardless — the reply landed in the
+                // database whether or not it's on screen.
+                conversations: sortByRecency(
+                  state.conversations.map((c) =>
+                    c.id === convId
+                      ? {
+                          ...c,
+                          lastMessageAt: now,
+                          lastMessagePreview: toPreview(assistantContent),
+                          messageCount: (c.messageCount ?? 0) + (isGreeting ? 1 : 2),
+                        }
+                      : c,
+                  ),
+                ),
+                isStreaming: false,
+                streamingContent: '',
+              }));
+
+              // Nothing queued or playing: go idle now. Otherwise the audio state
+              // listener does it on drain. Going idle any earlier makes voice mode
+              // open the microphone as if the persona had finished, so talking
+              // over it no longer stops it and its own voice counts as the user's.
+              if (!shouldSpeak() || !isSpeechActive()) {
+                set({ avatarState: 'idle' });
+              } else if (getState().avatarState === 'thinking') {
+                setTimeout(() => {
+                  const { avatarState, isStreaming } = getState();
+                  if (myStreamId === streamId && !isStreaming && avatarState === 'thinking') {
+                    // Audio arriving later would play into the open microphone.
+                    stopSpeaking();
+                    set({ avatarState: 'idle' });
+                  }
+                }, FIRST_AUDIO_MAX_MS);
+              }
+              // Nothing left to say (or no audio ever started): the turn is over.
+              if (stageTrace && !isSpeechActive()) finishActiveVoiceTrace('ok');
+              break;
+            }
+
+            case 'error':
+              completed = true;
+              if (stageTrace) finishActiveVoiceTrace('error');
+              voiceTrace?.cancel();
+              if (currentVoiceTrace === voiceTrace) currentVoiceTrace = null;
+              stopSpeaking();
+              set({
+                // A failed greeting stays quiet: the user can just talk first.
+                error: isGreeting ? null : event.message || 'Stream error',
+                avatarState: 'idle',
+                isStreaming: false,
+                streamingContent: '',
+              });
+              break;
+          }
+        } catch {
+          // Skip unparseable lines
+        }
+      }
+    }
+    if (!completed && myStreamId === streamId && !controller.signal.aborted) {
+      throw new Error('Reply interrupted. Please try again.');
+    }
+  } catch (error: any) {
+    // Stale stream — a newer stream superseded this one; don't touch state.
+    // A connection dropping after the reply finished is not a failed reply.
+    if (myStreamId !== streamId || completed) return;
+    voiceTrace?.cancel();
+    if (currentVoiceTrace === voiceTrace) currentVoiceTrace = null;
+    if (stageTrace) finishActiveVoiceTrace(error?.name === 'AbortError' ? 'aborted' : 'error');
+    const wasAborted = error?.name === 'AbortError';
+    const requestRejected = error?.requestRejected === true;
+    if (requestRejected && userMessage) {
+      // The server rejected the request before chatService persisted it
+      // (notably a 429). Remove only this optimistic turn and restore an
+      // auto-title derived from a message that never landed.
+      set((state) => ({
+        activeConversation:
+          state.activeConversation?.id === convId
+            ? {
+                ...state.activeConversation,
+                title: wasEmpty ? originalTitle : state.activeConversation.title,
+                messages: state.activeConversation.messages.filter(
+                  (message) => message._id !== userMessage._id,
+                ),
+              }
+            : state.activeConversation,
+        conversations: state.conversations.map((conversation) =>
+          conversation.id === convId && wasEmpty
+            ? { ...conversation, title: originalTitle }
+            : conversation,
+        ),
+      }));
+    }
+    if (wasAborted) {
+      // Aborted by us (stalled / navigated / switched / new message). The
+      // watchdog path already set a specific error; otherwise reset quietly.
+      if (!getState().error) {
+        set({ avatarState: 'idle', isStreaming: false, streamingContent: '' });
+      }
+    } else {
+      stopSpeaking();
+      set({
+        error: isGreeting ? null : errorMessage(error, 'Failed to send message'),
+        avatarState: 'idle',
+        isStreaming: false,
+        streamingContent: '',
+      });
+    }
+  } finally {
+    if (myStreamId === streamId) {
+      clearWatchdog();
+      if (currentController === controller) currentController = null;
+    }
+  }
 }
 
 export const useChatStore = create<ChatState>((set, getState) => ({
@@ -113,13 +464,12 @@ export const useChatStore = create<ChatState>((set, getState) => ({
         return { conversations: merged, hasMoreConversations: hasMore, isLoadingList: false };
       });
     } catch (error: any) {
-      if (mySession === sessionId)
-        set({ error: errorMessage(error, 'Failed to load conversations'), isLoadingList: false });
+      if (mySession !== sessionId) return;
+      set({ error: errorMessage(error, 'Failed to load conversations'), isLoadingList: false });
     }
   },
 
   openDefaultConversation: async () => {
-    if (getState().isLoadingConversation) return;
     const myLoadId = ++loadId;
     set({ isLoadingConversation: true });
     try {
@@ -142,10 +492,6 @@ export const useChatStore = create<ChatState>((set, getState) => ({
         isLoadingConversation: false,
       });
     }
-  },
-
-  openConversation: async (id: string) => {
-    await getState().switchConversation(id);
   },
 
   /**
@@ -174,8 +520,10 @@ export const useChatStore = create<ChatState>((set, getState) => ({
     try {
       const response = await conversationApi.get(id);
       if (myLoadId !== loadId) return; // superseded by a newer switch
+      const { conversation, persona } = response.data.data;
+      usePersonaStore.getState().upsertPersona(persona);
       set({
-        activeConversation: response.data.data.conversation,
+        activeConversation: conversation,
         isLoadingConversation: false,
       });
     } catch (error: any) {
@@ -218,6 +566,38 @@ export const useChatStore = create<ChatState>((set, getState) => ({
     }
   },
 
+  openPersonaConversation: async (personaId: string) => {
+    getState().abortStream();
+    const myLoadId = ++loadId;
+    set({ isLoadingConversation: true, error: null });
+
+    try {
+      const response = await conversationApi.openPersona(personaId);
+      if (myLoadId !== loadId) return null;
+      const { conversation, persona } = response.data.data;
+      usePersonaStore.getState().upsertPersona(persona);
+      usePersonaStore.getState().setActivePersona(persona.id);
+      set((state) => ({
+        activeConversation: conversation,
+        activeConversationId: conversation.id,
+        isLoadingConversation: false,
+        isSidebarOpen: false,
+        conversations: sortByRecency([
+          conversation,
+          ...state.conversations.filter((item) => item.id !== conversation.id),
+        ]),
+      }));
+      return conversation.id;
+    } catch (error: any) {
+      if (myLoadId !== loadId) return null;
+      set({
+        error: errorMessage(error, 'Could not switch persona. Please try again.'),
+        isLoadingConversation: false,
+      });
+      return null;
+    }
+  },
+
   /**
    * Create an empty conversation with the current persona and open it.
    * No GET round-trip — a freshly created conversation is known to be empty.
@@ -242,8 +622,7 @@ export const useChatStore = create<ChatState>((set, getState) => ({
     }
 
     getState().abortStream();
-    const myLoadId = ++loadId;
-    set({ isLoadingConversation: true });
+    const myLoadId = loadId;
 
     try {
       const response = await conversationApi.create({
@@ -252,12 +631,15 @@ export const useChatStore = create<ChatState>((set, getState) => ({
       });
       const conversation = response.data.data.conversation;
       if (mySession !== sessionId) return null;
+      // The user opened something else while this was being created: list the
+      // new chat, but don't pull them into it.
       if (myLoadId !== loadId) {
         set((state) => ({ conversations: sortByRecency([conversation, ...state.conversations]) }));
         return conversation.id;
       }
       const active: ActiveConversation = { ...conversation, messages: conversation.messages ?? [] };
 
+      ++loadId; // invalidate any conversation GET still in flight
       set((state) => ({
         conversations: [conversation, ...state.conversations],
         activeConversation: active,
@@ -272,12 +654,8 @@ export const useChatStore = create<ChatState>((set, getState) => ({
 
       return conversation.id;
     } catch (error: any) {
-      if (mySession === sessionId && myLoadId === loadId) {
-        set({
-          error: errorMessage(error, 'Failed to start a new chat'),
-          isLoadingConversation: false,
-        });
-      }
+      if (mySession === sessionId)
+        set({ error: errorMessage(error, 'Failed to start a new chat') });
       return null;
     }
   },
@@ -288,8 +666,8 @@ export const useChatStore = create<ChatState>((set, getState) => ({
     const trimmed = title.trim();
     if (!trimmed) return;
 
-    const previousConversation = getState().conversations.find((c) => c.id === id);
-    const previous = previousConversation?.title;
+    const before = getState().conversations.find((c) => c.id === id);
+    const previous = before?.title;
     if (previous === trimmed) return;
 
     const apply = (value: string, isCustom: boolean) =>
@@ -309,12 +687,12 @@ export const useChatStore = create<ChatState>((set, getState) => ({
       await conversationApi.rename(id, trimmed);
     } catch (error: any) {
       if (mySession !== sessionId) return;
-      // A later rename owns the title now; don't roll it back.
+      // A later rename owns the title now; don't roll that one back.
       if (
         previous !== undefined &&
         getState().conversations.find((c) => c.id === id)?.title === trimmed
       ) {
-        apply(previous, Boolean(previousConversation?.titleIsCustom));
+        apply(previous, Boolean(before?.titleIsCustom));
       }
       set({ error: errorMessage(error, 'Failed to rename conversation') });
     }
@@ -330,8 +708,8 @@ export const useChatStore = create<ChatState>((set, getState) => ({
     try {
       await conversationApi.delete(id);
     } catch (error: any) {
-      // 404 means it's already gone — the desired end state either way.
       if (mySession !== sessionId) return;
+      // 404 means it's already gone — the desired end state either way.
       if (error?.response?.status !== 404) {
         set({ error: errorMessage(error, 'Failed to delete conversation') });
         return;
@@ -342,6 +720,7 @@ export const useChatStore = create<ChatState>((set, getState) => ({
     const remaining = getState().conversations.filter((c) => c.id !== id);
     set({ conversations: remaining });
 
+    // Only move on if the user is still on the deleted chat.
     if (!wasActive || getState().activeConversationId !== id) return;
 
     // Move to the next most recent conversation, or seed a fresh one.
@@ -357,322 +736,63 @@ export const useChatStore = create<ChatState>((set, getState) => ({
   setSidebarOpen: (open: boolean) => set({ isSidebarOpen: open }),
 
   abortStream: () => {
+    // Invalidate callbacks even when a custom/slow fetch implementation
+    // ignores AbortSignal. This is the authoritative stale-stream guard.
     ++streamId;
     if (currentController) {
       currentController.abort();
       currentController = null;
     }
     clearWatchdog();
-    ttsSentenceBuffer = '';
-    set({ isStreaming: false, streamingContent: '', avatarState: 'idle' });
+    currentVoiceTrace?.cancel();
+    currentVoiceTrace = null;
     stopSpeaking();
+    set({
+      avatarState: 'idle',
+      isStreaming: false,
+      streamingContent: '',
+    });
   },
 
-  sendMessage: async (content: string) => {
+  sendMessage: (content: string, opts?: { voiceMode?: boolean; voiceTiming?: VoiceTurnTiming }) =>
+    streamReply(content, opts),
+
+  greet: (opts?: { voiceMode?: boolean }) => {
     const { activeConversation, isStreaming } = getState();
-    if (!activeConversation || getState().isLoadingConversation || !content.trim()) return;
-
-    // Pin the conversation this stream belongs to — the user may switch away
-    // mid-reply, and none of the callbacks below may touch the new one.
-    const convId = activeConversation.id;
-    const wasEmpty = (activeConversation.messages?.length ?? 0) === 0;
-
-    // Abort any in-flight stream before starting a new one (concurrency guard).
-    if (isStreaming) getState().abortStream();
-
-    const myStreamId = ++streamId;
-    const controller = new AbortController();
-    currentController = controller;
-
-    // Add user message optimistically
-    const userMessage: Message = {
-      role: 'user',
-      content,
-      timestamp: new Date().toISOString(),
-    };
-
-    set((state) => ({
-      activeConversation: state.activeConversation
-        ? {
-            ...state.activeConversation,
-            messages: [...state.activeConversation.messages, userMessage],
-          }
-        : null,
-      avatarState: 'thinking',
-      isStreaming: true,
-      streamingContent: '',
-      error: null,
-    }));
-
-    // First message of a conversation names it — mirror the server's title
-    // derivation locally so the sidebar row updates without a refetch.
-    if (wasEmpty) {
-      const conversation = getState().conversations.find((c) => c.id === convId);
-      if (conversation && !conversation.titleIsCustom) {
-        const title = deriveTitle(content);
-        set((state) => ({
-          conversations: state.conversations.map((c) => (c.id === convId ? { ...c, title } : c)),
-          activeConversation:
-            state.activeConversation?.id === convId
-              ? { ...state.activeConversation, title }
-              : state.activeConversation,
-        }));
-      }
+    if (!activeConversation || isStreaming || activeConversation.messages.length > 0) {
+      return Promise.resolve();
     }
-
-    // Reset TTS for the new reply.
-    ttsSentenceBuffer = '';
-    beginSpeech();
-
-    const resetWatchdog = () => {
-      clearWatchdog();
-      watchdog = setTimeout(() => {
-        // Connection stalled — abort and surface a friendly error.
-        if (myStreamId !== streamId) return;
-        controller.abort();
-        stopSpeaking();
-        ttsSentenceBuffer = '';
-        set({
-          error: 'Connection stalled. Please try again.',
-          avatarState: 'idle',
-          isStreaming: false,
-          streamingContent: '',
-        });
-      }, WATCHDOG_MS);
-    };
-    resetWatchdog();
-
-    try {
-      const response = await conversationApi.streamMessage(convId, content, controller.signal);
-      if (myStreamId !== streamId || controller.signal.aborted) {
-        await response.body?.cancel();
-        return;
-      }
-
-      if (!response.ok) {
-        if (response.status === 401) window.dispatchEvent(new CustomEvent('auth:unauthorized'));
-        const body = await response.json().catch(() => null);
-        throw new Error(body?.message || 'Failed to send message. Please try again.');
-      }
-
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error('No readable stream');
-
-      const decoder = new TextDecoder();
-      let assistantContent = '';
-      let buffer = '';
-      let completed = false;
-
-      try {
-        while (!completed) {
-          if (myStreamId !== streamId || controller.signal.aborted) return;
-          const { done, value } = await reader.read();
-          if (myStreamId !== streamId || controller.signal.aborted) return;
-          if (done) throw new Error('Reply interrupted. Please try again.');
-
-          resetWatchdog();
-
-          buffer += decoder.decode(value, { stream: true });
-
-          // Parse SSE lines
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || ''; // Keep incomplete line in buffer
-
-          for (const line of lines) {
-            if (!line.startsWith('data:')) continue;
-            const data = line.slice(5).trim();
-            if (!data) continue;
-
-            let event;
-            try {
-              event = JSON.parse(data);
-            } catch {
-              throw new Error('Reply interrupted by invalid stream data. Please try again.');
-            }
-            if (!event || typeof event.type !== 'string')
-              throw new Error('Invalid reply stream. Please try again.');
-
-            switch (event.type) {
-              case 'state':
-                // When TTS is on, the orb's speaking state is driven by actual
-                // audio start/stop (see setTtsStateListener below), not the
-                // server's advisory state event.
-                if (getState().ttsEnabled && ['speaking', 'idle'].includes(event.state)) break;
-                if (!['idle', 'thinking', 'speaking', 'listening'].includes(event.state)) {
-                  throw new Error('Invalid reply state. Please try again.');
-                }
-                set({ avatarState: event.state });
-                break;
-
-              case 'token':
-                if (typeof event.content !== 'string')
-                  throw new Error('Invalid reply content. Please try again.');
-                assistantContent += event.content;
-                set({ streamingContent: assistantContent });
-                if (getState().ttsEnabled) {
-                  ttsSentenceBuffer += event.content;
-                  // `takeSpeech` holds until ~2 complete utterances have
-                  // arrived (so the neural voice carries intonation across the
-                  // boundary instead of resetting prosody every sentence),
-                  // keeps constructs like fenced blocks whole, and strips the
-                  // Markdown so the voice speaks words rather than asterisks.
-                  const { speech, rest } = takeSpeech(ttsSentenceBuffer);
-                  if (speech) {
-                    speakChunk(speech);
-                    ttsSentenceBuffer = rest;
-                  }
-                }
-                break;
-
-              case 'done': {
-                completed = true;
-                clearWatchdog();
-                // Flush any remaining buffered text, including a trailing
-                // fragment with no sentence end.
-                if (getState().ttsEnabled && ttsSentenceBuffer.trim()) {
-                  const { speech } = takeSpeech(ttsSentenceBuffer, true);
-                  if (speech) speakChunk(speech);
-                  ttsSentenceBuffer = '';
-                }
-                const assistantMessage: Message = {
-                  _id: event.messageId,
-                  role: 'assistant',
-                  content: assistantContent,
-                  timestamp: new Date().toISOString(),
-                };
-                const now = new Date().toISOString();
-
-                set((state) => ({
-                  // Only append if the user is still looking at this conversation.
-                  activeConversation:
-                    state.activeConversation?.id === convId
-                      ? {
-                          ...state.activeConversation,
-                          messages: [...state.activeConversation.messages, assistantMessage],
-                          lastMessageAt: now,
-                        }
-                      : state.activeConversation,
-                  // The list entry updates regardless — the reply landed in the
-                  // database whether or not it's on screen.
-                  conversations: sortByRecency(
-                    state.conversations.map((c) =>
-                      c.id === convId
-                        ? {
-                            ...c,
-                            lastMessageAt: now,
-                            lastMessagePreview: toPreview(assistantContent),
-                            messageCount: (c.messageCount ?? 0) + 2,
-                          }
-                        : c,
-                    ),
-                  ),
-                  isStreaming: false,
-                  streamingContent: '',
-                }));
-
-                // If TTS is off (or no audio ever started), go idle now. When TTS
-                // is playing, the audio state listener resets to idle on drain.
-                const st = getState();
-                if (!st.ttsEnabled || st.avatarState === 'thinking') {
-                  set({ avatarState: 'idle' });
-                }
-                break;
-              }
-
-              case 'error':
-                throw new Error(event.message || 'Stream error');
-            }
-            if (completed) break;
-          }
-        }
-      } finally {
-        await reader.cancel().catch(() => {});
-        reader.releaseLock();
-      }
-    } catch (error: any) {
-      // Stale stream — a newer stream superseded this one; don't touch state.
-      if (myStreamId !== streamId) return;
-      stopSpeaking();
-      ttsSentenceBuffer = '';
-      const wasAborted = error?.name === 'AbortError';
-      if (wasAborted) {
-        // Aborted by us (stalled / navigated / switched / new message). The
-        // watchdog path already set a specific error; otherwise reset quietly.
-        if (!getState().error) {
-          set({ avatarState: 'idle', isStreaming: false, streamingContent: '' });
-        }
-      } else {
-        set({
-          error: errorMessage(error, 'Failed to send message'),
-          avatarState: 'idle',
-          isStreaming: false,
-          streamingContent: '',
-        });
-      }
-      clearWatchdog();
-      // A failed request may have saved the user message before upstream
-      // failed, or may have been rejected before writing anything. Reconcile
-      // from the server instead of retaining a ghost optimistic message.
-      const recoveryLoadId = loadId;
-      const recoveryTitle = getState().activeConversation?.title;
-      try {
-        const response = await conversationApi.get(convId);
-        if (myStreamId !== streamId || recoveryLoadId !== loadId) return;
-        const saved = response.data.data.conversation;
-        if (getState().activeConversation?.id !== convId) return;
-        set((state) => {
-          const titleChanged = state.activeConversation?.title !== recoveryTitle;
-          const titleFields = titleChanged
-            ? {
-                title: state.activeConversation!.title,
-                titleIsCustom: state.activeConversation!.titleIsCustom,
-              }
-            : { title: saved.title, titleIsCustom: saved.titleIsCustom };
-          return {
-            activeConversation: { ...saved, ...titleFields },
-            conversations: sortByRecency(
-              state.conversations.map((c) =>
-                c.id === convId
-                  ? {
-                      ...c,
-                      ...titleFields,
-                      messageCount: saved.messageCount,
-                      lastMessageAt: saved.lastMessageAt,
-                      lastMessagePreview: saved.lastMessagePreview,
-                    }
-                  : c,
-              ),
-            ),
-          };
-        });
-      } catch {
-        // Offline recovery must not hide the original reply failure.
-      }
-    } finally {
-      if (myStreamId === streamId) {
-        clearWatchdog();
-        if (currentController === controller) currentController = null;
-      }
-    }
+    // Once per conversation per page load: a refused or failed greeting must
+    // not retry in a loop, and StrictMode/remounts must not double-greet.
+    if (greetingRequested.has(activeConversation.id)) return Promise.resolve();
+    greetingRequested.add(activeConversation.id);
+    return streamReply(null, opts);
   },
 
   clearError: () => set({ error: null }),
 
   toggleTts: () => {
-    const next = !getState().ttsEnabled;
-    ttsSentenceBuffer = '';
-    set({ ttsEnabled: next });
-    if (!next) stopSpeaking();
+    set((state) => {
+      const next = !state.ttsEnabled;
+      if (!next) stopSpeaking();
+      return { ttsEnabled: next };
+    });
+  },
+
+  setTtsEnabled: (enabled: boolean) => {
+    if (!enabled) stopSpeaking();
+    set({ ttsEnabled: enabled });
   },
 }));
 
 export { DEFAULT_TITLE };
 
-/** Clear user-owned data and invalidate outstanding work at auth boundaries. */
+/** Drop everything owned by the signed-in user, including work still in flight. */
 export function resetChatSession(): void {
   ++sessionId;
   ++loadId;
   useChatStore.getState().abortStream();
+  greetingRequested.clear();
   useChatStore.setState({
     conversations: [],
     activeConversation: null,
@@ -693,15 +813,9 @@ setTtsStateListener((speaking) => {
   const state = useChatStore.getState();
   if (speaking) {
     useChatStore.setState({ avatarState: 'speaking' });
-  } else {
-    useChatStore.setState({ avatarState: state.isStreaming ? 'thinking' : 'idle' });
+  } else if (!state.isStreaming) {
+    // Audio drained after the reply finished streaming: the voice turn is over.
+    finishActiveVoiceTrace('ok');
+    useChatStore.setState({ avatarState: 'idle' });
   }
 });
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('speech:error', () => {
-    useChatStore.setState({
-      error: 'Some voice audio could not be played. The full reply is available in chat.',
-    });
-  });
-}

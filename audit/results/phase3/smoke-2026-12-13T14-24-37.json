@@ -1,0 +1,7734 @@
+{
+  "meta": {
+    "label": "smoke-10vu-60s",
+    "gitSha": "d04b04c+dirty",
+    "command": "/Users/pragnesh/.nvm/versions/node/v24.18.0/bin/node /Users/pragnesh/Development/Projects/ai-bestie/tests/load/harness/smoke.ts --vus 10 --sec 60",
+    "mockProfile": "normal",
+    "seed": 42,
+    "vus": 10,
+    "rampSec": 5,
+    "holdSec": 55,
+    "sttFraction": 0,
+    "thinkMedianMs": 5000,
+    "startedAt": "2026-12-13T14:23:30.970Z",
+    "durationSec": 67,
+    "phase": "phase3-safety-gate"
+  },
+  "passed": false,
+  "checks": {
+    "single turn ok": false,
+    "single: mock STT requests = 1": false,
+    "single: mock LLM requests >= 1": false,
+    "single: mock TTS requests = harness TTS requests": true,
+    "outbound guard counter = 0": true,
+    "no non-mock key reached a mock": true,
+    "no auth rejections at mocks": true,
+    "mock STT requests = harness STT calls": false,
+    "mock TTS requests = harness TTS 200s (+ errors that reached Fish)": true,
+    "mock LLM requests >= turns": true,
+    "no cross-session nonce": true
+  },
+  "single": {
+    "user": "77fe3363fd0895db1d446905",
+    "nonce": "58fbd24598be",
+    "serverStt": true,
+    "startedAt": 1797171810957,
+    "ok": false,
+    "sseEvents": 0,
+    "heartbeats": 0,
+    "tokens": 0,
+    "replyChars": 0,
+    "ttsChunks": 0,
+    "ttsStatus": {},
+    "ttsRetries": 0,
+    "crossNonce": [],
+    "sseOrderOk": true,
+    "sttStatus": 404,
+    "sttMs": 4.801040999999998,
+    "error": "stt HTTP 404",
+    "totalMs": 4.845874999999978
+  },
+  "singleMockCounters": {
+    "gemini": {
+      "requests": 0,
+      "inflight": 0,
+      "maxInflight": 0,
+      "completed": 0,
+      "cancelled": 0,
+      "faults": {},
+      "hangUnreleased": 0,
+      "providerMs": 0
+    },
+    "openrouter": {
+      "requests": 0,
+      "inflight": 0,
+      "maxInflight": 0,
+      "completed": 0,
+      "cancelled": 0,
+      "faults": {},
+      "hangUnreleased": 0,
+      "providerMs": 0
+    },
+    "openai": {
+      "requests": 0,
+      "inflight": 0,
+      "maxInflight": 0,
+      "completed": 0,
+      "cancelled": 0,
+      "faults": {},
+      "hangUnreleased": 0,
+      "providerMs": 0
+    },
+    "fish": {
+      "requests": 0,
+      "inflight": 0,
+      "maxInflight": 0,
+      "completed": 0,
+      "cancelled": 0,
+      "faults": {},
+      "hangUnreleased": 0,
+      "providerMs": 0
+    },
+    "authRejected": 0,
+    "nonMockKeySeen": 0
+  },
+  "summary": {
+    "turns": 34,
+    "okTurns": 34,
+    "userVisibleErrorRate": 5.88,
+    "ttsChunks": 148,
+    "ttsSkippedChunks": 6,
+    "ttsSkipRate": 4.05,
+    "httpRps": 4,
+    "errorRate": 0,
+    "errors": {},
+    "turnsPerMin": 30.4,
+    "crossSessionLeaks": 0,
+    "sseOrderViolations": 0,
+    "stages": {
+      "sttMs": {
+        "n": 0,
+        "min": null,
+        "p50": null,
+        "p90": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "chatHeadersMs": {
+        "n": 34,
+        "min": 5,
+        "p50": 8.1,
+        "p90": 11,
+        "p95": 11.8,
+        "p99": 33.6,
+        "max": 34
+      },
+      "firstTokenMs": {
+        "n": 34,
+        "min": 829,
+        "p50": 1226,
+        "p90": 1503.5,
+        "p95": 1572.5,
+        "p99": 1772,
+        "max": 1772
+      },
+      "streamDoneMs": {
+        "n": 34,
+        "min": 997,
+        "p50": 1344.9,
+        "p90": 1612.3,
+        "p95": 1753.1,
+        "p99": 1929,
+        "max": 1929
+      },
+      "ttsFirstRequestMs": {
+        "n": 33,
+        "min": 572,
+        "p50": 1179,
+        "p90": 3285.7,
+        "p95": 4234.8,
+        "p99": 4270.3,
+        "max": 4270
+      },
+      "firstAudioMs": {
+        "n": 33,
+        "min": 1572,
+        "p50": 2354.7,
+        "p90": 4562.5,
+        "p95": 5369.6,
+        "p99": 5461.1,
+        "max": 5461
+      },
+      "playbackEndMs": {
+        "n": 34,
+        "min": 3491,
+        "p50": 12933.8,
+        "p90": 16732.1,
+        "p95": 18266.1,
+        "p99": 18369.9,
+        "max": 18370
+      }
+    },
+    "tts": {
+      "requests": 158,
+      "byStatus": {
+        "200": 142,
+        "503": 16
+      },
+      "retries": 10
+    },
+    "mock": {
+      "llmRequests": 34,
+      "llmPerTurn": 1,
+      "sttRequests": 0,
+      "ttsRequests": 142,
+      "cancellations": {
+        "llm": 0,
+        "stt": 0,
+        "tts": 0
+      },
+      "maxInflight": {
+        "gemini": 4,
+        "fish": 4,
+        "openai": 0
+      },
+      "faults": {
+        "gemini": {},
+        "openrouter": {},
+        "openai": {},
+        "fish": {}
+      },
+      "hangUnreleased": 0,
+      "authRejected": 0,
+      "nonMockKeySeen": 0,
+      "cpuPercentLifetime": 0.2
+    },
+    "resources": {
+      "serverCpuPercent": {
+        "n": 64,
+        "min": 0,
+        "p50": 1.9,
+        "p90": 3.7,
+        "p95": 6.1,
+        "p99": 8.9,
+        "max": 9
+      },
+      "rssMB": {
+        "n": 64,
+        "min": 114,
+        "p50": 124.3,
+        "p90": 139.3,
+        "p95": 140.5,
+        "p99": 152.2,
+        "max": 152
+      },
+      "heapUsedMB": {
+        "n": 64,
+        "min": 29,
+        "p50": 31.8,
+        "p90": 35.4,
+        "p95": 38.8,
+        "p99": 42,
+        "max": 42
+      },
+      "eventLoopP99Ms": {
+        "n": 64,
+        "min": 1,
+        "p50": 1.4,
+        "p90": 1.5,
+        "p95": 1.6,
+        "p99": 9.1,
+        "max": 9
+      },
+      "eventLoopMaxMs": {
+        "n": 64,
+        "min": 1,
+        "p50": 1.5,
+        "p90": 2.6,
+        "p95": 3.4,
+        "p99": 12.2,
+        "max": 12
+      },
+      "handles": {
+        "n": 64,
+        "min": 15,
+        "p50": 30,
+        "p90": 41,
+        "p95": 42,
+        "p99": 55,
+        "max": 55
+      },
+      "tcpHandles": {
+        "n": 64,
+        "min": 12,
+        "p50": 20,
+        "p90": 26,
+        "p95": 28,
+        "p99": 31,
+        "max": 31
+      },
+      "activeChatStreams": {
+        "n": 64,
+        "min": 0,
+        "p50": 0,
+        "p90": 2,
+        "p95": 2,
+        "p99": 3,
+        "max": 3
+      },
+      "activeTts": {
+        "n": 64,
+        "min": 0,
+        "p50": 5,
+        "p90": 10,
+        "p95": 11,
+        "p99": 12,
+        "max": 12
+      },
+      "mongoInUse": {
+        "n": 64,
+        "min": 0,
+        "p50": 0,
+        "p90": 0,
+        "p95": 0,
+        "p99": 1,
+        "max": 1
+      },
+      "hostCpuPercent": {
+        "n": 64,
+        "min": 4,
+        "p50": 10.9,
+        "p90": 23,
+        "p95": 26.5,
+        "p99": 36.2,
+        "max": 36
+      },
+      "generatorCpuPercent": {
+        "n": 64,
+        "min": 0,
+        "p50": 1,
+        "p90": 1.9,
+        "p95": 2.3,
+        "p99": 4.8,
+        "max": 5
+      },
+      "mockCpuPercent": {
+        "n": 64,
+        "min": 0,
+        "p50": 0.3,
+        "p90": 0.6,
+        "p95": 0.7,
+        "p99": 0.9,
+        "max": 1
+      }
+    },
+    "blockedOutbound": 0
+  },
+  "serverStatsAfter": {
+    "ts": 1797171877500,
+    "blockedOutbound": 0,
+    "blockedHosts": {},
+    "memory": {
+      "rss": 129138688,
+      "heapUsed": 32930976,
+      "heapTotal": 39108608,
+      "external": 22955816,
+      "arrayBuffers": 18980885
+    },
+    "cpuPercent": 0.7,
+    "eventLoopUtilization": 0.006,
+    "eventLoopDelayMs": {
+      "p50": 1.04,
+      "p99": 1.3,
+      "max": 1.38,
+      "mean": 0.89
+    },
+    "handles": {
+      "total": 11,
+      "tcp": 9,
+      "timers": 2
+    },
+    "activeRequests": {
+      "chatStream": 0,
+      "tts": 0,
+      "stt": 0,
+      "other": 0
+    },
+    "totalRequests": {
+      "chatStream": 34,
+      "tts": 158,
+      "stt": 0,
+      "other": 80
+    },
+    "mongoPool": {
+      "created": 4,
+      "closed": 0,
+      "checkedOut": 250,
+      "checkedIn": 250,
+      "checkOutFailed": 0,
+      "inUse": 0
+    }
+  },
+  "setupErrors": [],
+  "turns": [
+    {
+      "user": "66dc4ac838bfff8e7c6e1ec5",
+      "nonce": "bdff43bd1395",
+      "serverStt": false,
+      "startedAt": 1797171811481,
+      "ok": true,
+      "sseEvents": 8,
+      "heartbeats": 0,
+      "tokens": 4,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.01608299999998053,
+      "chatStatus": 200,
+      "headersMs": 5.837833000000046,
+      "firstEventMs": 5.902042000000051,
+      "firstTokenMs": 882.0645,
+      "ttsFirstStartMs": 883.6663329999999,
+      "doneMs": 996.669292,
+      "ttsFirstMs": 902.9464170000001,
+      "firstAudioMs": 1786.9865829999999,
+      "ttsDoneMs": 5579.27725,
+      "playbackEndMs": 11146.986583,
+      "totalMs": 5579.296208
+    },
+    {
+      "user": "23bc7dab6b7b0160c99a86c4",
+      "nonce": "c5e91663e0e1",
+      "serverStt": false,
+      "startedAt": 1797171810981,
+      "ok": true,
+      "sseEvents": 7,
+      "heartbeats": 0,
+      "tokens": 3,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.06562499999995453,
+      "chatStatus": 200,
+      "headersMs": 33.61862500000001,
+      "firstEventMs": 33.76404200000002,
+      "firstTokenMs": 1410.082,
+      "ttsFirstStartMs": 1410.308875,
+      "doneMs": 1512.1057500000002,
+      "ttsFirstMs": 1526.3727089999998,
+      "firstAudioMs": 2937.1391249999997,
+      "ttsDoneMs": 6252.597042,
+      "playbackEndMs": 12297.139125,
+      "totalMs": 6252.599375000001
+    },
+    {
+      "user": "43b699ab19e3ad85617d6840",
+      "nonce": "b06037671b7e",
+      "serverStt": false,
+      "startedAt": 1797171814479,
+      "ok": true,
+      "sseEvents": 8,
+      "heartbeats": 0,
+      "tokens": 4,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "503": 8
+      },
+      "ttsRetries": 4,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.05554200000005949,
+      "chatStatus": 200,
+      "headersMs": 4.615917000000081,
+      "firstEventMs": 4.669792000000143,
+      "firstTokenMs": 1387.535667,
+      "ttsFirstStartMs": 1387.6600420000004,
+      "doneMs": 1510.4662500000004,
+      "ttsDoneMs": 3490.8110000000006,
+      "playbackEndMs": 3490.8110000000006,
+      "totalMs": 3490.8308340000003
+    },
+    {
+      "user": "d46ac42a5301e5c93738b33c",
+      "nonce": "6e98235bd1db",
+      "serverStt": false,
+      "startedAt": 1797171812483,
+      "ok": true,
+      "sseEvents": 7,
+      "heartbeats": 0,
+      "tokens": 3,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.017583000000058746,
+      "chatStatus": 200,
+      "headersMs": 6.497624999999971,
+      "firstEventMs": 6.569041999999854,
+      "firstTokenMs": 1502.885,
+      "ttsFirstStartMs": 1502.956458,
+      "doneMs": 1596.1829999999998,
+      "ttsFirstMs": 1044.5314170000001,
+      "firstAudioMs": 2547.711791,
+      "ttsDoneMs": 7018.573458000001,
+      "playbackEndMs": 11907.711791,
+      "totalMs": 7018.576333000001
+    },
+    {
+      "user": "6ffc5be54ff5fb02addd77f4",
+      "nonce": "0f17819b0550",
+      "serverStt": false,
+      "startedAt": 1797171811981,
+      "ok": true,
+      "sseEvents": 7,
+      "heartbeats": 0,
+      "tokens": 3,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.015333000000055108,
+      "chatStatus": 200,
+      "headersMs": 4.992334000000028,
+      "firstEventMs": 5.0721249999999145,
+      "firstTokenMs": 1350.236542,
+      "ttsFirstStartMs": 1350.3554580000002,
+      "doneMs": 1448.209542,
+      "ttsFirstMs": 1633.156167,
+      "firstAudioMs": 2983.721542,
+      "ttsDoneMs": 9824.386958000001,
+      "playbackEndMs": 13659.385042,
+      "totalMs": 9824.390125
+    },
+    {
+      "user": "9928cfa45bd814833aa15d9b",
+      "nonce": "1c90c42e16fa",
+      "serverStt": false,
+      "startedAt": 1797171813480,
+      "ok": true,
+      "sseEvents": 7,
+      "heartbeats": 0,
+      "tokens": 3,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.019209000000046217,
+      "chatStatus": 200,
+      "headersMs": 6.1821249999998145,
+      "firstEventMs": 6.254166000000168,
+      "firstTokenMs": 1259.4761250000001,
+      "ttsFirstStartMs": 1259.5498749999997,
+      "doneMs": 1344.86125,
+      "ttsFirstMs": 2960.438333,
+      "firstAudioMs": 4220.185667,
+      "ttsDoneMs": 9057.240000000002,
+      "playbackEndMs": 13763.214791999999,
+      "totalMs": 9057.243292
+    },
+    {
+      "user": "5e6a0b89ccdce8d40de811fc",
+      "nonce": "a4297cd36618",
+      "serverStt": false,
+      "startedAt": 1797171813981,
+      "ok": true,
+      "sseEvents": 7,
+      "heartbeats": 0,
+      "tokens": 3,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.01125000000001819,
+      "chatStatus": 200,
+      "headersMs": 7.481291999999939,
+      "firstEventMs": 7.535458999999719,
+      "firstTokenMs": 1146.0549589999996,
+      "ttsFirstStartMs": 1146.1507089999996,
+      "doneMs": 1249.7385,
+      "ttsFirstMs": 3416.129666,
+      "firstAudioMs": 4562.529167,
+      "ttsDoneMs": 9204.841084,
+      "playbackEndMs": 13922.529167,
+      "totalMs": 9204.844292000002
+    },
+    {
+      "user": "f566fd338f3d5b2501e76a92",
+      "nonce": "849af0c32765",
+      "serverStt": false,
+      "startedAt": 1797171814978,
+      "ok": true,
+      "sseEvents": 9,
+      "heartbeats": 0,
+      "tokens": 5,
+      "replyChars": 201,
+      "ttsChunks": 5,
+      "ttsStatus": {
+        "200": 3,
+        "503": 6
+      },
+      "ttsRetries": 4,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.014457999999649473,
+      "chatStatus": 200,
+      "headersMs": 5.296707999999853,
+      "firstEventMs": 5.346667000000707,
+      "firstTokenMs": 1098.9705830000003,
+      "ttsFirstStartMs": 1099.031333,
+      "doneMs": 1287.9649580000005,
+      "ttsFirstMs": 4270.3406669999995,
+      "firstAudioMs": 5369.638040999999,
+      "ttsDoneMs": 8525.377583000001,
+      "playbackEndMs": 14563.658583,
+      "totalMs": 8525.380165999999
+    },
+    {
+      "user": "9375e18a4fd6b84eaf49da00",
+      "nonce": "8fdc9811b6c6",
+      "serverStt": false,
+      "startedAt": 1797171812981,
+      "ok": true,
+      "sseEvents": 9,
+      "heartbeats": 0,
+      "tokens": 5,
+      "replyChars": 201,
+      "ttsChunks": 5,
+      "ttsStatus": {
+        "200": 5
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.02608299999974406,
+      "chatStatus": 200,
+      "headersMs": 8.371500000000196,
+      "firstEventMs": 8.466292000000067,
+      "firstTokenMs": 1305.991833,
+      "ttsFirstStartMs": 1306.0813749999998,
+      "doneMs": 1449.332417,
+      "ttsFirstMs": 3285.6988749999996,
+      "firstAudioMs": 4592.060416,
+      "ttsDoneMs": 11709.426916,
+      "playbackEndMs": 18369.857333,
+      "totalMs": 11709.432083
+    },
+    {
+      "user": "c60757107334ba2d1c6c7f63",
+      "nonce": "4b34fd8abc98",
+      "serverStt": false,
+      "startedAt": 1797171815481,
+      "ok": true,
+      "sseEvents": 9,
+      "heartbeats": 0,
+      "tokens": 5,
+      "replyChars": 201,
+      "ttsChunks": 5,
+      "ttsStatus": {
+        "200": 5,
+        "503": 2
+      },
+      "ttsRetries": 2,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.02449999999953434,
+      "chatStatus": 200,
+      "headersMs": 4.806542000000263,
+      "firstEventMs": 4.872208000000683,
+      "firstTokenMs": 1226.0457080000006,
+      "ttsFirstStartMs": 1226.1218330000002,
+      "doneMs": 1405.1737080000003,
+      "ttsFirstMs": 4234.827832999999,
+      "firstAudioMs": 5461.141667,
+      "ttsDoneMs": 9484.284292,
+      "playbackEndMs": 18266.141667,
+      "totalMs": 9484.292583
+    },
+    {
+      "user": "23bc7dab6b7b0160c99a86c4",
+      "nonce": "2ef10b30ecf9",
+      "serverStt": false,
+      "startedAt": 1797171824780,
+      "ok": true,
+      "sseEvents": 7,
+      "heartbeats": 0,
+      "tokens": 3,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.028874999999970896,
+      "chatStatus": 200,
+      "headersMs": 11.019124999998894,
+      "firstEventMs": 11.100209000000177,
+      "firstTokenMs": 1122.746959,
+      "ttsFirstStartMs": 1122.822791999999,
+      "doneMs": 1222.2132499999989,
+      "ttsFirstMs": 571.5978329999998,
+      "firstAudioMs": 1694.894124999999,
+      "ttsDoneMs": 5208.696208999998,
+      "playbackEndMs": 11054.894124999999,
+      "totalMs": 5208.700417
+    },
+    {
+      "user": "66dc4ac838bfff8e7c6e1ec5",
+      "nonce": "a7b61f4aa6f9",
+      "serverStt": false,
+      "startedAt": 1797171826808,
+      "ok": true,
+      "sseEvents": 9,
+      "heartbeats": 0,
+      "tokens": 5,
+      "replyChars": 201,
+      "ttsChunks": 5,
+      "ttsStatus": {
+        "200": 5
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.03125,
+      "chatStatus": 200,
+      "headersMs": 7.3474999999998545,
+      "firstEventMs": 7.415000000000873,
+      "firstTokenMs": 873.4805840000008,
+      "ttsFirstStartMs": 873.5829169999997,
+      "doneMs": 1073.1301669999993,
+      "ttsFirstMs": 1480.593417,
+      "firstAudioMs": 2354.6980839999997,
+      "ttsDoneMs": 4458.036166999998,
+      "playbackEndMs": 15159.698084,
+      "totalMs": 4458.041292000002
+    },
+    {
+      "user": "d46ac42a5301e5c93738b33c",
+      "nonce": "439905712a53",
+      "serverStt": false,
+      "startedAt": 1797171827597,
+      "ok": true,
+      "sseEvents": 7,
+      "heartbeats": 0,
+      "tokens": 3,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.057582999997976,
+      "chatStatus": 200,
+      "headersMs": 9.90241700000115,
+      "firstEventMs": 9.987334000001283,
+      "firstTokenMs": 1378.916959000002,
+      "ttsFirstStartMs": 1379.0937919999997,
+      "doneMs": 1469.6028340000012,
+      "ttsFirstMs": 580.3902500000004,
+      "firstAudioMs": 1959.917207999999,
+      "ttsDoneMs": 4517.2487919999985,
+      "playbackEndMs": 11319.917207999999,
+      "totalMs": 4517.2564999999995
+    },
+    {
+      "user": "43b699ab19e3ad85617d6840",
+      "nonce": "c5fe5c9524a1",
+      "serverStt": false,
+      "startedAt": 1797171829329,
+      "ok": true,
+      "sseEvents": 8,
+      "heartbeats": 0,
+      "tokens": 4,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.05633300000044983,
+      "chatStatus": 200,
+      "headersMs": 8.364333000001352,
+      "firstEventMs": 8.441249999999854,
+      "firstTokenMs": 1087.2772079999995,
+      "ttsFirstStartMs": 1087.425166000001,
+      "doneMs": 1217.2360000000008,
+      "ttsFirstMs": 841.8494170000013,
+      "firstAudioMs": 1929.8722500000003,
+      "ttsDoneMs": 5368.1705409999995,
+      "playbackEndMs": 11639.491083,
+      "totalMs": 5368.174625
+    },
+    {
+      "user": "6ffc5be54ff5fb02addd77f4",
+      "nonce": "227639e7ae75",
+      "serverStt": false,
+      "startedAt": 1797171833309,
+      "ok": true,
+      "sseEvents": 7,
+      "heartbeats": 0,
+      "tokens": 3,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.036249999997380655,
+      "chatStatus": 200,
+      "headersMs": 9.007250000002387,
+      "firstEventMs": 9.075167000002693,
+      "firstTokenMs": 1426.136042000002,
+      "ttsFirstStartMs": 1426.2357090000005,
+      "doneMs": 1503.3319170000032,
+      "ttsFirstMs": 730.0839159999996,
+      "firstAudioMs": 2156.654333999999,
+      "ttsDoneMs": 6449.247458999998,
+      "playbackEndMs": 11516.654333999999,
+      "totalMs": 6449.252375
+    },
+    {
+      "user": "9928cfa45bd814833aa15d9b",
+      "nonce": "df4b0377bc03",
+      "serverStt": false,
+      "startedAt": 1797171837016,
+      "ok": true,
+      "sseEvents": 8,
+      "heartbeats": 0,
+      "tokens": 4,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.04029200000150013,
+      "chatStatus": 200,
+      "headersMs": 9.747583000000304,
+      "firstEventMs": 9.845541999999114,
+      "firstTokenMs": 1174.773957999998,
+      "ttsFirstStartMs": 1174.9399589999994,
+      "doneMs": 1323.2452919999996,
+      "ttsFirstMs": 1150.8496670000022,
+      "firstAudioMs": 2326.230292,
+      "ttsDoneMs": 5223.463125000002,
+      "playbackEndMs": 11686.230292,
+      "totalMs": 5223.466917000002
+    },
+    {
+      "user": "c60757107334ba2d1c6c7f63",
+      "nonce": "d62d3119fb65",
+      "serverStt": false,
+      "startedAt": 1797171837907,
+      "ok": true,
+      "sseEvents": 9,
+      "heartbeats": 0,
+      "tokens": 5,
+      "replyChars": 201,
+      "ttsChunks": 5,
+      "ttsStatus": {
+        "200": 5
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.03258300000015879,
+      "chatStatus": 200,
+      "headersMs": 6.925291999999899,
+      "firstEventMs": 6.995458999997936,
+      "firstTokenMs": 828.6782919999969,
+      "ttsFirstStartMs": 828.8116669999981,
+      "doneMs": 1049.3730419999993,
+      "ttsFirstMs": 975.7819170000002,
+      "firstAudioMs": 1805.005792,
+      "ttsDoneMs": 5913.299875000001,
+      "playbackEndMs": 14610.005792,
+      "totalMs": 5913.307666999997
+    },
+    {
+      "user": "5e6a0b89ccdce8d40de811fc",
+      "nonce": "dff018643a10",
+      "serverStt": false,
+      "startedAt": 1797171837195,
+      "ok": true,
+      "sseEvents": 9,
+      "heartbeats": 0,
+      "tokens": 5,
+      "replyChars": 201,
+      "ttsChunks": 5,
+      "ttsStatus": {
+        "200": 5
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.04729199999928824,
+      "chatStatus": 200,
+      "headersMs": 10.109667000000627,
+      "firstEventMs": 10.183375000000524,
+      "firstTokenMs": 1051.3145000000004,
+      "ttsFirstStartMs": 1051.484375,
+      "doneMs": 1246.5655000000006,
+      "ttsFirstMs": 1246.1052920000002,
+      "firstAudioMs": 2298.12975,
+      "ttsDoneMs": 8474.190625000003,
+      "playbackEndMs": 15858.217459,
+      "totalMs": 8474.196541999998
+    },
+    {
+      "user": "f566fd338f3d5b2501e76a92",
+      "nonce": "c7dce8669cc7",
+      "serverStt": false,
+      "startedAt": 1797171840036,
+      "ok": true,
+      "sseEvents": 9,
+      "heartbeats": 0,
+      "tokens": 5,
+      "replyChars": 201,
+      "ttsChunks": 5,
+      "ttsStatus": {
+        "200": 5
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.048166000000492204,
+      "chatStatus": 200,
+      "headersMs": 8.441875000000437,
+      "firstEventMs": 8.518708999999944,
+      "firstTokenMs": 1121.4051670000008,
+      "ttsFirstStartMs": 1121.5205000000024,
+      "doneMs": 1293.1578750000008,
+      "ttsFirstMs": 1132.5572079999984,
+      "firstAudioMs": 2254.3796660000007,
+      "ttsDoneMs": 9153.446375,
+      "playbackEndMs": 16433.44075,
+      "totalMs": 9153.453416000004
+    },
+    {
+      "user": "d46ac42a5301e5c93738b33c",
+      "nonce": "eace8dc22715",
+      "serverStt": false,
+      "startedAt": 1797171841444,
+      "ok": true,
+      "sseEvents": 8,
+      "heartbeats": 0,
+      "tokens": 4,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.04087500000241562,
+      "chatStatus": 200,
+      "headersMs": 8.046791999997367,
+      "firstEventMs": 8.139124999997875,
+      "firstTokenMs": 1503.5145829999965,
+      "ttsFirstStartMs": 1503.6831669999992,
+      "doneMs": 1626.9575829999994,
+      "ttsFirstMs": 2250.5358339999984,
+      "firstAudioMs": 3754.412000000004,
+      "ttsDoneMs": 8563.196292,
+      "playbackEndMs": 13391.863375,
+      "totalMs": 8563.199583000001
+    },
+    {
+      "user": "9375e18a4fd6b84eaf49da00",
+      "nonce": "495fe5e5e1a8",
+      "serverStt": false,
+      "startedAt": 1797171841301,
+      "ok": true,
+      "sseEvents": 9,
+      "heartbeats": 0,
+      "tokens": 5,
+      "replyChars": 201,
+      "ttsChunks": 5,
+      "ttsStatus": {
+        "200": 5
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.0495840000003227,
+      "chatStatus": 200,
+      "headersMs": 8.083832999996957,
+      "firstEventMs": 8.148041000000376,
+      "firstTokenMs": 1060.1007909999971,
+      "ttsFirstStartMs": 1060.2905419999988,
+      "doneMs": 1268.9610409999987,
+      "ttsFirstMs": 2835.6311249999962,
+      "firstAudioMs": 3896.348334000002,
+      "ttsDoneMs": 9385.578209,
+      "playbackEndMs": 16732.116042,
+      "totalMs": 9385.585249999996
+    },
+    {
+      "user": "66dc4ac838bfff8e7c6e1ec5",
+      "nonce": "7878cd5d1723",
+      "serverStt": false,
+      "startedAt": 1797171845847,
+      "ok": true,
+      "sseEvents": 8,
+      "heartbeats": 0,
+      "tokens": 4,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.056582999997772276,
+      "chatStatus": 200,
+      "headersMs": 9.458042000005662,
+      "firstEventMs": 9.53175000000192,
+      "firstTokenMs": 1075.9667499999996,
+      "ttsFirstStartMs": 1076.0764170000039,
+      "doneMs": 1226.4493340000045,
+      "ttsFirstMs": 1180.9272920000003,
+      "firstAudioMs": 2257.3954169999997,
+      "ttsDoneMs": 5850.912457999999,
+      "playbackEndMs": 11617.395417,
+      "totalMs": 5850.9203750000015
+    },
+    {
+      "user": "23bc7dab6b7b0160c99a86c4",
+      "nonce": "4b08510ddce9",
+      "serverStt": false,
+      "startedAt": 1797171847198,
+      "ok": true,
+      "sseEvents": 9,
+      "heartbeats": 0,
+      "tokens": 5,
+      "replyChars": 201,
+      "ttsChunks": 5,
+      "ttsStatus": {
+        "200": 5
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.01933400000416441,
+      "chatStatus": 200,
+      "headersMs": 6.83037499999773,
+      "firstEventMs": 6.898083000000042,
+      "firstTokenMs": 1275.1926659999954,
+      "ttsFirstStartMs": 1275.2798750000002,
+      "doneMs": 1473.716499999995,
+      "ttsFirstMs": 2765.460124999998,
+      "firstAudioMs": 4041.130541999999,
+      "ttsDoneMs": 7095.904209,
+      "playbackEndMs": 16846.130542,
+      "totalMs": 7095.909709
+    },
+    {
+      "user": "43b699ab19e3ad85617d6840",
+      "nonce": "e48b296b96b5",
+      "serverStt": false,
+      "startedAt": 1797171845614,
+      "ok": true,
+      "sseEvents": 8,
+      "heartbeats": 0,
+      "tokens": 4,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.058042000004206784,
+      "chatStatus": 200,
+      "headersMs": 11.037083000002895,
+      "firstEventMs": 11.131083000000217,
+      "firstTokenMs": 1420.5062499999985,
+      "ttsFirstStartMs": 1420.6375000000044,
+      "doneMs": 1570.622875000001,
+      "ttsFirstMs": 1706.9199170000065,
+      "firstAudioMs": 3127.977875000004,
+      "ttsDoneMs": 9423.501084000003,
+      "playbackEndMs": 13258.496875000004,
+      "totalMs": 9423.507584000006
+    },
+    {
+      "user": "9928cfa45bd814833aa15d9b",
+      "nonce": "d161caaca81d",
+      "serverStt": false,
+      "startedAt": 1797171854934,
+      "ok": true,
+      "sseEvents": 8,
+      "heartbeats": 0,
+      "tokens": 4,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.052999999999883585,
+      "chatStatus": 200,
+      "headersMs": 10.391499999997905,
+      "firstEventMs": 10.498958000003768,
+      "firstTokenMs": 1351.1182079999999,
+      "ttsFirstStartMs": 1351.262917,
+      "doneMs": 1490.409166999998,
+      "ttsFirstMs": 626.637917,
+      "firstAudioMs": 1978.2899580000012,
+      "ttsDoneMs": 4300.798042000002,
+      "playbackEndMs": 11338.289958000001,
+      "totalMs": 4300.800583000004
+    },
+    {
+      "user": "c60757107334ba2d1c6c7f63",
+      "nonce": "0542c82dbe97",
+      "serverStt": false,
+      "startedAt": 1797171856585,
+      "ok": true,
+      "sseEvents": 7,
+      "heartbeats": 0,
+      "tokens": 3,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.0491249999977299,
+      "chatStatus": 200,
+      "headersMs": 7.362207999998645,
+      "firstEventMs": 7.445207999997365,
+      "firstTokenMs": 974.6313749999972,
+      "ttsFirstStartMs": 974.7460419999989,
+      "doneMs": 1077.5875000000015,
+      "ttsFirstMs": 596.5872499999969,
+      "firstAudioMs": 1571.5724169999958,
+      "ttsDoneMs": 4868.302374999999,
+      "playbackEndMs": 10931.572416999996,
+      "totalMs": 4868.307374999997
+    },
+    {
+      "user": "6ffc5be54ff5fb02addd77f4",
+      "nonce": "9987c3d5b23f",
+      "serverStt": false,
+      "startedAt": 1797171857542,
+      "ok": true,
+      "sseEvents": 8,
+      "heartbeats": 0,
+      "tokens": 4,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.05629200000112178,
+      "chatStatus": 200,
+      "headersMs": 11.315374999998312,
+      "firstEventMs": 11.410666999996465,
+      "firstTokenMs": 1126.3500829999975,
+      "ttsFirstStartMs": 1126.535917000001,
+      "doneMs": 1294.3716249999998,
+      "ttsFirstMs": 709.7078750000001,
+      "firstAudioMs": 1836.598417000001,
+      "ttsDoneMs": 5197.572,
+      "playbackEndMs": 11524.978875,
+      "totalMs": 5197.578208999999
+    },
+    {
+      "user": "66dc4ac838bfff8e7c6e1ec5",
+      "nonce": "1eda1d8f6ee8",
+      "serverStt": false,
+      "startedAt": 1797171861219,
+      "ok": true,
+      "sseEvents": 8,
+      "heartbeats": 0,
+      "tokens": 4,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.04745800000091549,
+      "chatStatus": 200,
+      "headersMs": 9.435041999997338,
+      "firstEventMs": 9.51770899999974,
+      "firstTokenMs": 1350.188583999996,
+      "ttsFirstStartMs": 1350.3640830000004,
+      "doneMs": 1491.2280839999949,
+      "ttsFirstMs": 1364.2797079999946,
+      "firstAudioMs": 2714.9657499999958,
+      "ttsDoneMs": 4838.177333,
+      "playbackEndMs": 12074.965749999996,
+      "totalMs": 4838.183166999996
+    },
+    {
+      "user": "5e6a0b89ccdce8d40de811fc",
+      "nonce": "ea9502e2ff59",
+      "serverStt": false,
+      "startedAt": 1797171858862,
+      "ok": true,
+      "sseEvents": 9,
+      "heartbeats": 0,
+      "tokens": 5,
+      "replyChars": 201,
+      "ttsChunks": 5,
+      "ttsStatus": {
+        "200": 5
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.017041999999491964,
+      "chatStatus": 200,
+      "headersMs": 7.20683299999655,
+      "firstEventMs": 7.268416999999317,
+      "firstTokenMs": 1235.2172500000015,
+      "ttsFirstStartMs": 1235.3756250000006,
+      "doneMs": 1392.0709579999966,
+      "ttsFirstMs": 1006.7724579999995,
+      "firstAudioMs": 2242.5091669999965,
+      "ttsDoneMs": 7606.433708999997,
+      "playbackEndMs": 15047.509166999997,
+      "totalMs": 7606.440333999999
+    },
+    {
+      "user": "f566fd338f3d5b2501e76a92",
+      "nonce": "c6318187bbc3",
+      "serverStt": false,
+      "startedAt": 1797171859172,
+      "ok": true,
+      "sseEvents": 8,
+      "heartbeats": 0,
+      "tokens": 4,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.02220899999520043,
+      "chatStatus": 200,
+      "headersMs": 5.181041000003461,
+      "firstEventMs": 5.2367080000040005,
+      "firstTokenMs": 1772.0298330000005,
+      "ttsFirstStartMs": 1772.1814589999994,
+      "doneMs": 1929.0204999999987,
+      "ttsFirstMs": 1741.3671250000043,
+      "firstAudioMs": 3513.9379589999953,
+      "ttsDoneMs": 7906.211959,
+      "playbackEndMs": 12873.937958999995,
+      "totalMs": 7906.216624999994
+    },
+    {
+      "user": "9375e18a4fd6b84eaf49da00",
+      "nonce": "b0580a265630",
+      "serverStt": false,
+      "startedAt": 1797171861784,
+      "ok": true,
+      "sseEvents": 8,
+      "heartbeats": 0,
+      "tokens": 4,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.031708000002254266,
+      "chatStatus": 200,
+      "headersMs": 7.0367089999999735,
+      "firstEventMs": 7.105416999998852,
+      "firstTokenMs": 935.6809999999969,
+      "ttsFirstStartMs": 935.7959579999952,
+      "doneMs": 1091.582875,
+      "ttsFirstMs": 1062.2356250000012,
+      "firstAudioMs": 1998.2905830000018,
+      "ttsDoneMs": 7994.528291999995,
+      "playbackEndMs": 12933.78675,
+      "totalMs": 7994.532041999999
+    },
+    {
+      "user": "43b699ab19e3ad85617d6840",
+      "nonce": "097b818e9082",
+      "serverStt": false,
+      "startedAt": 1797171865851,
+      "ok": true,
+      "sseEvents": 9,
+      "heartbeats": 0,
+      "tokens": 5,
+      "replyChars": 201,
+      "ttsChunks": 5,
+      "ttsStatus": {
+        "200": 5
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.04637499999807915,
+      "chatStatus": 200,
+      "headersMs": 8.983666000000085,
+      "firstEventMs": 9.079208000002836,
+      "firstTokenMs": 1112.6181250000009,
+      "ttsFirstStartMs": 1112.739416000004,
+      "doneMs": 1319.314833000004,
+      "ttsFirstMs": 1178.9847080000036,
+      "firstAudioMs": 2292.0973749999976,
+      "ttsDoneMs": 5972.973250000003,
+      "playbackEndMs": 15097.097374999998,
+      "totalMs": 5972.979124999998
+    },
+    {
+      "user": "23bc7dab6b7b0160c99a86c4",
+      "nonce": "f80465ca2466",
+      "serverStt": false,
+      "startedAt": 1797171867919,
+      "ok": true,
+      "sseEvents": 7,
+      "heartbeats": 0,
+      "tokens": 3,
+      "replyChars": 147,
+      "ttsChunks": 4,
+      "ttsStatus": {
+        "200": 4
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.06158399999549147,
+      "chatStatus": 200,
+      "headersMs": 11.841749999999593,
+      "firstEventMs": 11.915041000000201,
+      "firstTokenMs": 1503.5762079999986,
+      "ttsFirstStartMs": 1503.749334,
+      "doneMs": 1612.3370409999989,
+      "ttsFirstMs": 961.8220409999994,
+      "firstAudioMs": 2466.0211249999993,
+      "ttsDoneMs": 5215.400084000001,
+      "playbackEndMs": 11826.021125,
+      "totalMs": 5215.4053339999955
+    },
+    {
+      "user": "9928cfa45bd814833aa15d9b",
+      "nonce": "ae8c8270e587",
+      "serverStt": false,
+      "startedAt": 1797171868498,
+      "ok": true,
+      "sseEvents": 9,
+      "heartbeats": 0,
+      "tokens": 5,
+      "replyChars": 201,
+      "ttsChunks": 5,
+      "ttsStatus": {
+        "200": 5
+      },
+      "ttsRetries": 0,
+      "crossNonce": [],
+      "sseOrderOk": true,
+      "sendAt": 0.06145799999649171,
+      "chatStatus": 200,
+      "headersMs": 8.593375000004016,
+      "firstEventMs": 8.666667000004963,
+      "firstTokenMs": 1572.5325830000002,
+      "ttsFirstStartMs": 1572.663499999995,
+      "doneMs": 1753.0869170000005,
+      "ttsFirstMs": 809.7423750000016,
+      "firstAudioMs": 2382.8075830000016,
+      "ttsDoneMs": 7456.979165999997,
+      "playbackEndMs": 15187.807583000002,
+      "totalMs": 7456.984250000001
+    }
+  ],
+  "samples": [
+    {
+      "t": 1797171811971,
+      "server": {
+        "ts": 1797171811973,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 119586816,
+          "heapUsed": 37108688,
+          "heapTotal": 62177280,
+          "external": 22614452,
+          "arrayBuffers": 18655086
+        },
+        "cpuPercent": 6.1,
+        "eventLoopUtilization": 0.053,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 9.07,
+          "max": 12.18,
+          "mean": 1.05
+        },
+        "handles": {
+          "total": 24,
+          "tcp": 14,
+          "timers": 10
+        },
+        "activeRequests": {
+          "chatStream": 2,
+          "tts": 0,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 2,
+          "tts": 0,
+          "stt": 0,
+          "other": 7
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 39,
+          "checkedIn": 39,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.3,
+        "rss": 63078400,
+        "counters": {
+          "gemini": {
+            "requests": 2,
+            "inflight": 2,
+            "maxInflight": 2,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 36.2,
+      "generatorCpuPercent": 3.7,
+      "activeVus": 2
+    },
+    {
+      "t": 1797171812972,
+      "server": {
+        "ts": 1797171812975,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 156139520,
+          "heapUsed": 41618144,
+          "heapTotal": 63488000,
+          "external": 22654176,
+          "arrayBuffers": 18679245
+        },
+        "cpuPercent": 8.9,
+        "eventLoopUtilization": 0.044,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.48,
+          "max": 2.66,
+          "mean": 0.74
+        },
+        "handles": {
+          "total": 37,
+          "tcp": 23,
+          "timers": 14
+        },
+        "activeRequests": {
+          "chatStream": 2,
+          "tts": 4,
+          "stt": 0,
+          "other": 1
+        },
+        "totalRequests": {
+          "chatStream": 4,
+          "tts": 4,
+          "stt": 0,
+          "other": 11
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 62,
+          "checkedIn": 61,
+          "checkOutFailed": 0,
+          "inUse": 1
+        }
+      },
+      "mock": {
+        "cpu": 0.9,
+        "rss": 63635456,
+        "counters": {
+          "gemini": {
+            "requests": 4,
+            "inflight": 2,
+            "maxInflight": 3,
+            "completed": 2,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 2453
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 4,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 30.6,
+      "generatorCpuPercent": 2,
+      "activeVus": 4
+    },
+    {
+      "t": 1797171813974,
+      "server": {
+        "ts": 1797171813977,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 159580160,
+          "heapUsed": 32963632,
+          "heapTotal": 66633728,
+          "external": 22682414,
+          "arrayBuffers": 18707483
+        },
+        "cpuPercent": 8.1,
+        "eventLoopUtilization": 0.042,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.42,
+          "max": 1.95,
+          "mean": 0.83
+        },
+        "handles": {
+          "total": 45,
+          "tcp": 25,
+          "timers": 20
+        },
+        "activeRequests": {
+          "chatStream": 3,
+          "tts": 6,
+          "stt": 0,
+          "other": 1
+        },
+        "totalRequests": {
+          "chatStream": 6,
+          "tts": 9,
+          "stt": 0,
+          "other": 14
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 83,
+          "checkedIn": 82,
+          "checkOutFailed": 0,
+          "inUse": 1
+        }
+      },
+      "mock": {
+        "cpu": 0.5,
+        "rss": 63717376,
+        "counters": {
+          "gemini": {
+            "requests": 6,
+            "inflight": 3,
+            "maxInflight": 3,
+            "completed": 3,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 3891
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 7,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 3,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 3702
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 12,
+      "generatorCpuPercent": 1.9,
+      "activeVus": 6
+    },
+    {
+      "t": 1797171814973,
+      "server": {
+        "ts": 1797171814975,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 145555456,
+          "heapUsed": 37461728,
+          "heapTotal": 66633728,
+          "external": 22814777,
+          "arrayBuffers": 18839846
+        },
+        "cpuPercent": 4.5,
+        "eventLoopUtilization": 0.038,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.48,
+          "max": 1.64,
+          "mean": 0.82
+        },
+        "handles": {
+          "total": 48,
+          "tcp": 28,
+          "timers": 20
+        },
+        "activeRequests": {
+          "chatStream": 2,
+          "tts": 10,
+          "stt": 0,
+          "other": 1
+        },
+        "totalRequests": {
+          "chatStream": 8,
+          "tts": 17,
+          "stt": 0,
+          "other": 17
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 107,
+          "checkedIn": 106,
+          "checkOutFailed": 0,
+          "inUse": 1
+        }
+      },
+      "mock": {
+        "cpu": 0.6,
+        "rss": 55033856,
+        "counters": {
+          "gemini": {
+            "requests": 8,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 6,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 8241
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 11,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 7,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 8851
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 16,
+      "generatorCpuPercent": 4.7,
+      "activeVus": 8
+    },
+    {
+      "t": 1797171815974,
+      "server": {
+        "ts": 1797171815976,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 145833984,
+          "heapUsed": 40658232,
+          "heapTotal": 67158016,
+          "external": 22848151,
+          "arrayBuffers": 18873220
+        },
+        "cpuPercent": 3.7,
+        "eventLoopUtilization": 0.031,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.62,
+          "max": 1.97,
+          "mean": 0.85
+        },
+        "handles": {
+          "total": 55,
+          "tcp": 31,
+          "timers": 24
+        },
+        "activeRequests": {
+          "chatStream": 3,
+          "tts": 12,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 10,
+          "tts": 22,
+          "stt": 0,
+          "other": 19
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 126,
+          "checkedIn": 126,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.5,
+        "rss": 55459840,
+        "counters": {
+          "gemini": {
+            "requests": 10,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 7,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 9477
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 12,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 8,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 9729
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 17.6,
+      "generatorCpuPercent": 1.7,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171816975,
+      "server": {
+        "ts": 1797171816976,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 146014208,
+          "heapUsed": 42404504,
+          "heapTotal": 67420160,
+          "external": 22928136,
+          "arrayBuffers": 18953205
+        },
+        "cpuPercent": 2.6,
+        "eventLoopUtilization": 0.026,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.34,
+          "max": 1.38,
+          "mean": 0.74
+        },
+        "handles": {
+          "total": 42,
+          "tcp": 28,
+          "timers": 14
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 12,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 10,
+          "tts": 31,
+          "stt": 0,
+          "other": 20
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 129,
+          "checkedIn": 129,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 55607296,
+        "counters": {
+          "gemini": {
+            "requests": 10,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 10,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 13640
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 13,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 9,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 11065
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 24.5,
+      "generatorCpuPercent": 1.6,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171817974,
+      "server": {
+        "ts": 1797171817976,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 146178048,
+          "heapUsed": 44037944,
+          "heapTotal": 67420160,
+          "external": 22991416,
+          "arrayBuffers": 19016485
+        },
+        "cpuPercent": 2.2,
+        "eventLoopUtilization": 0.021,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.35,
+          "max": 1.85,
+          "mean": 0.81
+        },
+        "handles": {
+          "total": 42,
+          "tcp": 28,
+          "timers": 14
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 12,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 10,
+          "tts": 41,
+          "stt": 0,
+          "other": 21
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 129,
+          "checkedIn": 129,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.5,
+        "rss": 55869440,
+        "counters": {
+          "gemini": {
+            "requests": 10,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 10,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 13640
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 19,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 15,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 20444
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 11.8,
+      "generatorCpuPercent": 1.5,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171818975,
+      "server": {
+        "ts": 1797171818977,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 146767872,
+          "heapUsed": 32335704,
+          "heapTotal": 67420160,
+          "external": 23012588,
+          "arrayBuffers": 18775243
+        },
+        "cpuPercent": 1.1,
+        "eventLoopUtilization": 0.009,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.29,
+          "max": 1.63,
+          "mean": 0.85
+        },
+        "handles": {
+          "total": 41,
+          "tcp": 28,
+          "timers": 13
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 11,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 10,
+          "tts": 44,
+          "stt": 0,
+          "other": 22
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 129,
+          "checkedIn": 129,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 55918592,
+        "counters": {
+          "gemini": {
+            "requests": 10,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 10,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 13640
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 21,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 17,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 22380
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 10.4,
+      "generatorCpuPercent": 0.7,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171819976,
+      "server": {
+        "ts": 1797171819978,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 147357696,
+          "heapUsed": 32970240,
+          "heapTotal": 67420160,
+          "external": 22781791,
+          "arrayBuffers": 18806860
+        },
+        "cpuPercent": 1,
+        "eventLoopUtilization": 0.009,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.4,
+          "max": 1.4,
+          "mean": 0.82
+        },
+        "handles": {
+          "total": 41,
+          "tcp": 28,
+          "timers": 13
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 11,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 10,
+          "tts": 47,
+          "stt": 0,
+          "other": 23
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 129,
+          "checkedIn": 129,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.3,
+        "rss": 56721408,
+        "counters": {
+          "gemini": {
+            "requests": 10,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 10,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 13640
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 24,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 20,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 26436
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 13.7,
+      "generatorCpuPercent": 0.6,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171820976,
+      "server": {
+        "ts": 1797171820977,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 148111360,
+          "heapUsed": 33783360,
+          "heapTotal": 67420160,
+          "external": 22889404,
+          "arrayBuffers": 18914473
+        },
+        "cpuPercent": 1.2,
+        "eventLoopUtilization": 0.013,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.51,
+          "max": 3.39,
+          "mean": 0.86
+        },
+        "handles": {
+          "total": 39,
+          "tcp": 26,
+          "timers": 13
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 11,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 10,
+          "tts": 51,
+          "stt": 0,
+          "other": 24
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 129,
+          "checkedIn": 129,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 56770560,
+        "counters": {
+          "gemini": {
+            "requests": 10,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 10,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 13640
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 28,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 24,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 30876
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 20,
+      "generatorCpuPercent": 1,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171821977,
+      "server": {
+        "ts": 1797171821978,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 130039808,
+          "heapUsed": 30609208,
+          "heapTotal": 33865728,
+          "external": 22697152,
+          "arrayBuffers": 18722221
+        },
+        "cpuPercent": 7.4,
+        "eventLoopUtilization": 0.025,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.49,
+          "max": 2.38,
+          "mean": 0.92
+        },
+        "handles": {
+          "total": 36,
+          "tcp": 26,
+          "timers": 10
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 8,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 10,
+          "tts": 51,
+          "stt": 0,
+          "other": 25
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 129,
+          "checkedIn": 129,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 56770560,
+        "counters": {
+          "gemini": {
+            "requests": 10,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 10,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 13640
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 31,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 27,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 35191
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 23.1,
+      "generatorCpuPercent": 0.7,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171822978,
+      "server": {
+        "ts": 1797171822980,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 130482176,
+          "heapUsed": 31082520,
+          "heapTotal": 33865728,
+          "external": 22728697,
+          "arrayBuffers": 18753766
+        },
+        "cpuPercent": 0.8,
+        "eventLoopUtilization": 0.008,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.45,
+          "max": 1.45,
+          "mean": 0.81
+        },
+        "handles": {
+          "total": 33,
+          "tcp": 25,
+          "timers": 8
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 6,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 10,
+          "tts": 52,
+          "stt": 0,
+          "other": 26
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 129,
+          "checkedIn": 129,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 56852480,
+        "counters": {
+          "gemini": {
+            "requests": 10,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 10,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 13640
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 34,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 30,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 39121
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 26.5,
+      "generatorCpuPercent": 4.8,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171823979,
+      "server": {
+        "ts": 1797171823980,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 131235840,
+          "heapUsed": 31008064,
+          "heapTotal": 34914304,
+          "external": 22746215,
+          "arrayBuffers": 18771284
+        },
+        "cpuPercent": 1,
+        "eventLoopUtilization": 0.009,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.4,
+          "max": 1.4,
+          "mean": 0.75
+        },
+        "handles": {
+          "total": 27,
+          "tcp": 22,
+          "timers": 5
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 3,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 10,
+          "tts": 53,
+          "stt": 0,
+          "other": 27
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 129,
+          "checkedIn": 129,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.3,
+        "rss": 56918016,
+        "counters": {
+          "gemini": {
+            "requests": 10,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 10,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 13640
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 37,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 34,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 44148
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 19.4,
+      "generatorCpuPercent": 0.6,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171824980,
+      "server": {
+        "ts": 1797171824982,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 131809280,
+          "heapUsed": 31515824,
+          "heapTotal": 34127872,
+          "external": 22831462,
+          "arrayBuffers": 18856531
+        },
+        "cpuPercent": 1.9,
+        "eventLoopUtilization": 0.017,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.39,
+          "max": 1.41,
+          "mean": 0.85
+        },
+        "handles": {
+          "total": 24,
+          "tcp": 18,
+          "timers": 6
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 0,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 11,
+          "tts": 53,
+          "stt": 0,
+          "other": 28
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 133,
+          "checkedIn": 133,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.3,
+        "rss": 56967168,
+        "counters": {
+          "gemini": {
+            "requests": 11,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 10,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 13640
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 37,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 37,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 48488
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 7.7,
+      "generatorCpuPercent": 0.9,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171825981,
+      "server": {
+        "ts": 1797171825982,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 131874816,
+          "heapUsed": 31294088,
+          "heapTotal": 34390016,
+          "external": 22813333,
+          "arrayBuffers": 18838402
+        },
+        "cpuPercent": 1,
+        "eventLoopUtilization": 0.008,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.49,
+          "max": 1.71,
+          "mean": 0.87
+        },
+        "handles": {
+          "total": 23,
+          "tcp": 17,
+          "timers": 6
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 2,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 11,
+          "tts": 55,
+          "stt": 0,
+          "other": 29
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 133,
+          "checkedIn": 133,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 57032704,
+        "counters": {
+          "gemini": {
+            "requests": 11,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 10,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 13640
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 39,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 37,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 48488
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 8.3,
+      "generatorCpuPercent": 0.8,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171826982,
+      "server": {
+        "ts": 1797171826984,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 132268032,
+          "heapUsed": 31723320,
+          "heapTotal": 34390016,
+          "external": 22823711,
+          "arrayBuffers": 18848780
+        },
+        "cpuPercent": 1.9,
+        "eventLoopUtilization": 0.017,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.42,
+          "max": 1.44,
+          "mean": 0.83
+        },
+        "handles": {
+          "total": 22,
+          "tcp": 14,
+          "timers": 8
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 2,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 12,
+          "tts": 56,
+          "stt": 0,
+          "other": 30
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 138,
+          "checkedIn": 138,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 57114624,
+        "counters": {
+          "gemini": {
+            "requests": 12,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 11,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 14844
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 40,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 38,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 49051
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 23,
+      "generatorCpuPercent": 1,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171827983,
+      "server": {
+        "ts": 1797171827985,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 132677632,
+          "heapUsed": 32371240,
+          "heapTotal": 37535744,
+          "external": 22849449,
+          "arrayBuffers": 18874518
+        },
+        "cpuPercent": 2.3,
+        "eventLoopUtilization": 0.021,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.38,
+          "max": 2.14,
+          "mean": 0.86
+        },
+        "handles": {
+          "total": 27,
+          "tcp": 18,
+          "timers": 9
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 3,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 13,
+          "tts": 59,
+          "stt": 0,
+          "other": 31
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 143,
+          "checkedIn": 143,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.3,
+        "rss": 57131008,
+        "counters": {
+          "gemini": {
+            "requests": 13,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 12,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 15902
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 43,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 40,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 52233
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 18.6,
+      "generatorCpuPercent": 1.2,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171828983,
+      "server": {
+        "ts": 1797171828985,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 133038080,
+          "heapUsed": 32760360,
+          "heapTotal": 37535744,
+          "external": 22860580,
+          "arrayBuffers": 18885649
+        },
+        "cpuPercent": 0.8,
+        "eventLoopUtilization": 0.008,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.13,
+          "max": 1.25,
+          "mean": 0.88
+        },
+        "handles": {
+          "total": 27,
+          "tcp": 19,
+          "timers": 8
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 4,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 13,
+          "tts": 61,
+          "stt": 0,
+          "other": 32
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 143,
+          "checkedIn": 143,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.3,
+        "rss": 57212928,
+        "counters": {
+          "gemini": {
+            "requests": 13,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 12,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 15902
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 45,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 41,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 53426
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 6.9,
+      "generatorCpuPercent": 0.5,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171829984,
+      "server": {
+        "ts": 1797171829986,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 133791744,
+          "heapUsed": 32766408,
+          "heapTotal": 37535744,
+          "external": 22875899,
+          "arrayBuffers": 18900968
+        },
+        "cpuPercent": 2.9,
+        "eventLoopUtilization": 0.027,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.35,
+          "max": 2.36,
+          "mean": 0.87
+        },
+        "handles": {
+          "total": 31,
+          "tcp": 20,
+          "timers": 11
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 5,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 14,
+          "tts": 65,
+          "stt": 0,
+          "other": 33
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 148,
+          "checkedIn": 148,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 57229312,
+        "counters": {
+          "gemini": {
+            "requests": 14,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 13,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 17352
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 48,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 44,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 56427
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 5,
+      "generatorCpuPercent": 1.5,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171830986,
+      "server": {
+        "ts": 1797171830987,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 134250496,
+          "heapUsed": 32371576,
+          "heapTotal": 37797888,
+          "external": 22928946,
+          "arrayBuffers": 18954015
+        },
+        "cpuPercent": 2.3,
+        "eventLoopUtilization": 0.019,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.42,
+          "max": 1.53,
+          "mean": 0.82
+        },
+        "handles": {
+          "total": 26,
+          "tcp": 19,
+          "timers": 7
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 5,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 14,
+          "tts": 68,
+          "stt": 0,
+          "other": 34
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 149,
+          "checkedIn": 149,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 57245696,
+        "counters": {
+          "gemini": {
+            "requests": 14,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 14,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 18550
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 51,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 47,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 60991
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 4.6,
+      "generatorCpuPercent": 1.3,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171831986,
+      "server": {
+        "ts": 1797171831987,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 134250496,
+          "heapUsed": 32763200,
+          "heapTotal": 37797888,
+          "external": 22960182,
+          "arrayBuffers": 18985251
+        },
+        "cpuPercent": 1.2,
+        "eventLoopUtilization": 0.012,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.42,
+          "max": 3.6,
+          "mean": 0.91
+        },
+        "handles": {
+          "total": 23,
+          "tcp": 18,
+          "timers": 5
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 3,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 14,
+          "tts": 69,
+          "stt": 0,
+          "other": 35
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 149,
+          "checkedIn": 149,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.3,
+        "rss": 57245696,
+        "counters": {
+          "gemini": {
+            "requests": 14,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 14,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 18550
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 53,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 50,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 64595
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 11.8,
+      "generatorCpuPercent": 1.3,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171832987,
+      "server": {
+        "ts": 1797171832989,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 134250496,
+          "heapUsed": 32856232,
+          "heapTotal": 37797888,
+          "external": 22970440,
+          "arrayBuffers": 18995509
+        },
+        "cpuPercent": 0.6,
+        "eventLoopUtilization": 0.006,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.43,
+          "max": 1.94,
+          "mean": 0.9
+        },
+        "handles": {
+          "total": 21,
+          "tcp": 17,
+          "timers": 4
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 2,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 14,
+          "tts": 69,
+          "stt": 0,
+          "other": 36
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 149,
+          "checkedIn": 149,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.1,
+        "rss": 57245696,
+        "counters": {
+          "gemini": {
+            "requests": 14,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 14,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 18550
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 53,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 51,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 65787
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 14.2,
+      "generatorCpuPercent": 0.7,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171833989,
+      "server": {
+        "ts": 1797171833991,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 134332416,
+          "heapUsed": 32283160,
+          "heapTotal": 34652160,
+          "external": 22931528,
+          "arrayBuffers": 18956597
+        },
+        "cpuPercent": 1.3,
+        "eventLoopUtilization": 0.012,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.29,
+          "max": 1.41,
+          "mean": 0.79
+        },
+        "handles": {
+          "total": 23,
+          "tcp": 16,
+          "timers": 7
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 1,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 15,
+          "tts": 70,
+          "stt": 0,
+          "other": 37
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 153,
+          "checkedIn": 153,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.1,
+        "rss": 57262080,
+        "counters": {
+          "gemini": {
+            "requests": 15,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 14,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 18550
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 54,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 53,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 69756
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 10.9,
+      "generatorCpuPercent": 0.7,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171834990,
+      "server": {
+        "ts": 1797171834991,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 134332416,
+          "heapUsed": 32238904,
+          "heapTotal": 35700736,
+          "external": 22926627,
+          "arrayBuffers": 18951696
+        },
+        "cpuPercent": 1.1,
+        "eventLoopUtilization": 0.011,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.38,
+          "max": 1.41,
+          "mean": 0.86
+        },
+        "handles": {
+          "total": 19,
+          "tcp": 15,
+          "timers": 4
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 2,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 15,
+          "tts": 72,
+          "stt": 0,
+          "other": 38
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 154,
+          "checkedIn": 154,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 57278464,
+        "counters": {
+          "gemini": {
+            "requests": 15,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 15,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 20037
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 56,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 54,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 71290
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 4.8,
+      "generatorCpuPercent": 0.7,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171835991,
+      "server": {
+        "ts": 1797171835993,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 134348800,
+          "heapUsed": 32467768,
+          "heapTotal": 35700736,
+          "external": 22937111,
+          "arrayBuffers": 18962180
+        },
+        "cpuPercent": 0.8,
+        "eventLoopUtilization": 0.008,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.34,
+          "max": 2.39,
+          "mean": 0.87
+        },
+        "handles": {
+          "total": 18,
+          "tcp": 14,
+          "timers": 4
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 2,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 15,
+          "tts": 73,
+          "stt": 0,
+          "other": 39
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 154,
+          "checkedIn": 154,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.1,
+        "rss": 57278464,
+        "counters": {
+          "gemini": {
+            "requests": 15,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 15,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 20037
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 57,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 55,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 72012
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 4.2,
+      "generatorCpuPercent": 0.5,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171836991,
+      "server": {
+        "ts": 1797171836994,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 134430720,
+          "heapUsed": 32134520,
+          "heapTotal": 34652160,
+          "external": 22996022,
+          "arrayBuffers": 19021091
+        },
+        "cpuPercent": 1.3,
+        "eventLoopUtilization": 0.012,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.45,
+          "max": 1.62,
+          "mean": 0.84
+        },
+        "handles": {
+          "total": 15,
+          "tcp": 12,
+          "timers": 3
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 1,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 15,
+          "tts": 74,
+          "stt": 0,
+          "other": 40
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 154,
+          "checkedIn": 154,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 57294848,
+        "counters": {
+          "gemini": {
+            "requests": 15,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 15,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 20037
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 58,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 57,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 74259
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 7.2,
+      "generatorCpuPercent": 0.6,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171837992,
+      "server": {
+        "ts": 1797171837995,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 134529024,
+          "heapUsed": 32484312,
+          "heapTotal": 35700736,
+          "external": 23013764,
+          "arrayBuffers": 19038833
+        },
+        "cpuPercent": 2.4,
+        "eventLoopUtilization": 0.022,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.41,
+          "max": 1.44,
+          "mean": 0.79
+        },
+        "handles": {
+          "total": 31,
+          "tcp": 16,
+          "timers": 15
+        },
+        "activeRequests": {
+          "chatStream": 3,
+          "tts": 1,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 18,
+          "tts": 74,
+          "stt": 0,
+          "other": 41
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 166,
+          "checkedIn": 166,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 57311232,
+        "counters": {
+          "gemini": {
+            "requests": 18,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 15,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 20037
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 58,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 57,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 74259
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 15,
+      "generatorCpuPercent": 1.1,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171838993,
+      "server": {
+        "ts": 1797171838996,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 134594560,
+          "heapUsed": 33183688,
+          "heapTotal": 35962880,
+          "external": 23011476,
+          "arrayBuffers": 19036545
+        },
+        "cpuPercent": 3.5,
+        "eventLoopUtilization": 0.032,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 2.08,
+          "max": 2.41,
+          "mean": 0.87
+        },
+        "handles": {
+          "total": 29,
+          "tcp": 20,
+          "timers": 9
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 7,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 18,
+          "tts": 80,
+          "stt": 0,
+          "other": 42
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 169,
+          "checkedIn": 169,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.9,
+        "rss": 57360384,
+        "counters": {
+          "gemini": {
+            "requests": 18,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 18,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 23597
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 61,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 57,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 74259
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 12.9,
+      "generatorCpuPercent": 2.3,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171839994,
+      "server": {
+        "ts": 1797171839997,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 134627328,
+          "heapUsed": 33467088,
+          "heapTotal": 38322176,
+          "external": 23055570,
+          "arrayBuffers": 19080639
+        },
+        "cpuPercent": 2.4,
+        "eventLoopUtilization": 0.022,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.44,
+          "max": 1.44,
+          "mean": 0.9
+        },
+        "handles": {
+          "total": 28,
+          "tcp": 20,
+          "timers": 8
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 6,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 18,
+          "tts": 84,
+          "stt": 0,
+          "other": 43
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 169,
+          "checkedIn": 169,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.5,
+        "rss": 57360384,
+        "counters": {
+          "gemini": {
+            "requests": 18,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 18,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 23597
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 66,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 62,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 81790
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 6.4,
+      "generatorCpuPercent": 1.3,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171840995,
+      "server": {
+        "ts": 1797171840996,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 135020544,
+          "heapUsed": 33300128,
+          "heapTotal": 38322176,
+          "external": 23118921,
+          "arrayBuffers": 19143990
+        },
+        "cpuPercent": 2.4,
+        "eventLoopUtilization": 0.021,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.46,
+          "max": 3.92,
+          "mean": 0.85
+        },
+        "handles": {
+          "total": 32,
+          "tcp": 21,
+          "timers": 11
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 5,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 19,
+          "tts": 86,
+          "stt": 0,
+          "other": 44
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 173,
+          "checkedIn": 173,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.3,
+        "rss": 57360384,
+        "counters": {
+          "gemini": {
+            "requests": 19,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 18,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 23597
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 69,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 65,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 84127
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 6,
+      "generatorCpuPercent": 0.9,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171841996,
+      "server": {
+        "ts": 1797171841998,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 135675904,
+          "heapUsed": 34006432,
+          "heapTotal": 38584320,
+          "external": 23135800,
+          "arrayBuffers": 19160869
+        },
+        "cpuPercent": 3.2,
+        "eventLoopUtilization": 0.029,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.34,
+          "max": 1.35,
+          "mean": 0.83
+        },
+        "handles": {
+          "total": 41,
+          "tcp": 24,
+          "timers": 17
+        },
+        "activeRequests": {
+          "chatStream": 2,
+          "tts": 7,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 21,
+          "tts": 90,
+          "stt": 0,
+          "other": 45
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 182,
+          "checkedIn": 182,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 57360384,
+        "counters": {
+          "gemini": {
+            "requests": 21,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 19,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 24874
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 71,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 67,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 87292
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 4.9,
+      "generatorCpuPercent": 1.9,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171842996,
+      "server": {
+        "ts": 1797171842999,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 135774208,
+          "heapUsed": 33762616,
+          "heapTotal": 38584320,
+          "external": 23143352,
+          "arrayBuffers": 19168421
+        },
+        "cpuPercent": 2.7,
+        "eventLoopUtilization": 0.025,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.6,
+          "max": 1.94,
+          "mean": 0.87
+        },
+        "handles": {
+          "total": 35,
+          "tcp": 23,
+          "timers": 12
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 8,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 21,
+          "tts": 94,
+          "stt": 0,
+          "other": 46
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 183,
+          "checkedIn": 183,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.8,
+        "rss": 57376768,
+        "counters": {
+          "gemini": {
+            "requests": 21,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 20,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 26122
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 74,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 70,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 91704
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 15.9,
+      "generatorCpuPercent": 1.9,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171843998,
+      "server": {
+        "ts": 1797171843999,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 135774208,
+          "heapUsed": 34417248,
+          "heapTotal": 38584320,
+          "external": 23240845,
+          "arrayBuffers": 19265914
+        },
+        "cpuPercent": 1.8,
+        "eventLoopUtilization": 0.017,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.37,
+          "max": 1.49,
+          "mean": 0.88
+        },
+        "handles": {
+          "total": 31,
+          "tcp": 22,
+          "timers": 9
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 7,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 21,
+          "tts": 96,
+          "stt": 0,
+          "other": 47
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 184,
+          "checkedIn": 184,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 57376768,
+        "counters": {
+          "gemini": {
+            "requests": 21,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 21,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 27732
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 77,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 73,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 97428
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 16.8,
+      "generatorCpuPercent": 1.1,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171844998,
+      "server": {
+        "ts": 1797171845000,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 135790592,
+          "heapUsed": 34642592,
+          "heapTotal": 38584320,
+          "external": 23251443,
+          "arrayBuffers": 19276512
+        },
+        "cpuPercent": 0.8,
+        "eventLoopUtilization": 0.008,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.45,
+          "max": 1.45,
+          "mean": 0.93
+        },
+        "handles": {
+          "total": 31,
+          "tcp": 22,
+          "timers": 9
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 7,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 21,
+          "tts": 97,
+          "stt": 0,
+          "other": 48
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 184,
+          "checkedIn": 184,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.1,
+        "rss": 57376768,
+        "counters": {
+          "gemini": {
+            "requests": 21,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 21,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 27732
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 78,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 74,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 98052
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 5.7,
+      "generatorCpuPercent": 0.7,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171845999,
+      "server": {
+        "ts": 1797171846001,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 128925696,
+          "heapUsed": 34622216,
+          "heapTotal": 39108608,
+          "external": 23252578,
+          "arrayBuffers": 19277647
+        },
+        "cpuPercent": 3.2,
+        "eventLoopUtilization": 0.027,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.4,
+          "max": 1.42,
+          "mean": 0.9
+        },
+        "handles": {
+          "total": 40,
+          "tcp": 24,
+          "timers": 16
+        },
+        "activeRequests": {
+          "chatStream": 2,
+          "tts": 6,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 23,
+          "tts": 99,
+          "stt": 0,
+          "other": 49
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 192,
+          "checkedIn": 192,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 57393152,
+        "counters": {
+          "gemini": {
+            "requests": 23,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 21,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 27732
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 81,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 77,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 103660
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 4.6,
+      "generatorCpuPercent": 1.2,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171847000,
+      "server": {
+        "ts": 1797171847002,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 128974848,
+          "heapUsed": 35037088,
+          "heapTotal": 39108608,
+          "external": 23264343,
+          "arrayBuffers": 19289412
+        },
+        "cpuPercent": 1.4,
+        "eventLoopUtilization": 0.012,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.46,
+          "max": 2.22,
+          "mean": 0.87
+        },
+        "handles": {
+          "total": 39,
+          "tcp": 24,
+          "timers": 15
+        },
+        "activeRequests": {
+          "chatStream": 2,
+          "tts": 7,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 23,
+          "tts": 101,
+          "stt": 0,
+          "other": 50
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 192,
+          "checkedIn": 192,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 57393152,
+        "counters": {
+          "gemini": {
+            "requests": 23,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 21,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 27732
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 82,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 78,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 105246
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 5.1,
+      "generatorCpuPercent": 0.9,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171848000,
+      "server": {
+        "ts": 1797171848003,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 129581056,
+          "heapUsed": 34392872,
+          "heapTotal": 39895040,
+          "external": 23360523,
+          "arrayBuffers": 19359247
+        },
+        "cpuPercent": 2.9,
+        "eventLoopUtilization": 0.028,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.68,
+          "max": 2.32,
+          "mean": 0.83
+        },
+        "handles": {
+          "total": 39,
+          "tcp": 25,
+          "timers": 14
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 8,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 24,
+          "tts": 106,
+          "stt": 0,
+          "other": 51
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 198,
+          "checkedIn": 198,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.5,
+        "rss": 57409536,
+        "counters": {
+          "gemini": {
+            "requests": 24,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 23,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 30490
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 86,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 82,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 110201
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 13,
+      "generatorCpuPercent": 1.4,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171849001,
+      "server": {
+        "ts": 1797171849004,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 129662976,
+          "heapUsed": 35265312,
+          "heapTotal": 39895040,
+          "external": 23367028,
+          "arrayBuffers": 19392097
+        },
+        "cpuPercent": 2.5,
+        "eventLoopUtilization": 0.022,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.41,
+          "max": 2.57,
+          "mean": 0.81
+        },
+        "handles": {
+          "total": 35,
+          "tcp": 24,
+          "timers": 11
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 9,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 24,
+          "tts": 110,
+          "stt": 0,
+          "other": 52
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 199,
+          "checkedIn": 199,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.6,
+        "rss": 57442304,
+        "counters": {
+          "gemini": {
+            "requests": 24,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 24,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 31945
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 88,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 85,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 113100
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 14.6,
+      "generatorCpuPercent": 1.5,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171850002,
+      "server": {
+        "ts": 1797171850004,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 129695744,
+          "heapUsed": 35630288,
+          "heapTotal": 39895040,
+          "external": 23388187,
+          "arrayBuffers": 19413256
+        },
+        "cpuPercent": 1,
+        "eventLoopUtilization": 0.01,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.42,
+          "max": 1.47,
+          "mean": 0.91
+        },
+        "handles": {
+          "total": 34,
+          "tcp": 24,
+          "timers": 10
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 8,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 24,
+          "tts": 111,
+          "stt": 0,
+          "other": 53
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 199,
+          "checkedIn": 199,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 57458688,
+        "counters": {
+          "gemini": {
+            "requests": 24,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 24,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 31945
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 91,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 87,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 119785
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 12.5,
+      "generatorCpuPercent": 0.6,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171851003,
+      "server": {
+        "ts": 1797171851005,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 129925120,
+          "heapUsed": 35017240,
+          "heapTotal": 36749312,
+          "external": 23383221,
+          "arrayBuffers": 19408290
+        },
+        "cpuPercent": 1.8,
+        "eventLoopUtilization": 0.014,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.44,
+          "max": 1.71,
+          "mean": 0.9
+        },
+        "handles": {
+          "total": 31,
+          "tcp": 24,
+          "timers": 7
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 5,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 24,
+          "tts": 112,
+          "stt": 0,
+          "other": 54
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 199,
+          "checkedIn": 199,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 57475072,
+        "counters": {
+          "gemini": {
+            "requests": 24,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 24,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 31945
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 95,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 91,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 124913
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 4.6,
+      "generatorCpuPercent": 0.7,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171852004,
+      "server": {
+        "ts": 1797171852007,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 130236416,
+          "heapUsed": 34995520,
+          "heapTotal": 37797888,
+          "external": 23389981,
+          "arrayBuffers": 19415050
+        },
+        "cpuPercent": 1.8,
+        "eventLoopUtilization": 0.015,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.47,
+          "max": 1.47,
+          "mean": 0.87
+        },
+        "handles": {
+          "total": 26,
+          "tcp": 21,
+          "timers": 5
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 3,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 24,
+          "tts": 113,
+          "stt": 0,
+          "other": 55
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 199,
+          "checkedIn": 199,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.3,
+        "rss": 57491456,
+        "counters": {
+          "gemini": {
+            "requests": 24,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 24,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 31945
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 97,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 94,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 128627
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 4.3,
+      "generatorCpuPercent": 1.3,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171853005,
+      "server": {
+        "ts": 1797171853007,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 130236416,
+          "heapUsed": 35416584,
+          "heapTotal": 37797888,
+          "external": 23411148,
+          "arrayBuffers": 19436217
+        },
+        "cpuPercent": 1.1,
+        "eventLoopUtilization": 0.011,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.3,
+          "max": 1.43,
+          "mean": 0.87
+        },
+        "handles": {
+          "total": 24,
+          "tcp": 19,
+          "timers": 5
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 3,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 24,
+          "tts": 115,
+          "stt": 0,
+          "other": 56
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 199,
+          "checkedIn": 199,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 57491456,
+        "counters": {
+          "gemini": {
+            "requests": 24,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 24,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 31945
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 99,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 96,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 131002
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 12,
+      "generatorCpuPercent": 0.8,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171854007,
+      "server": {
+        "ts": 1797171854009,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 130269184,
+          "heapUsed": 34922568,
+          "heapTotal": 37273600,
+          "external": 23486942,
+          "arrayBuffers": 19477385
+        },
+        "cpuPercent": 0.7,
+        "eventLoopUtilization": 0.007,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.57,
+          "max": 1.6,
+          "mean": 0.83
+        },
+        "handles": {
+          "total": 21,
+          "tcp": 17,
+          "timers": 4
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 2,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 24,
+          "tts": 115,
+          "stt": 0,
+          "other": 57
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 199,
+          "checkedIn": 199,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.1,
+        "rss": 57491456,
+        "counters": {
+          "gemini": {
+            "requests": 24,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 24,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 31945
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 99,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 97,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 132098
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 14.9,
+      "generatorCpuPercent": 0.4,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171855008,
+      "server": {
+        "ts": 1797171855010,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 130301952,
+          "heapUsed": 35613616,
+          "heapTotal": 37273600,
+          "external": 23474726,
+          "arrayBuffers": 19499795
+        },
+        "cpuPercent": 1.5,
+        "eventLoopUtilization": 0.014,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.32,
+          "max": 1.4,
+          "mean": 0.81
+        },
+        "handles": {
+          "total": 22,
+          "tcp": 15,
+          "timers": 7
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 1,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 25,
+          "tts": 115,
+          "stt": 0,
+          "other": 58
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 203,
+          "checkedIn": 203,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 57507840,
+        "counters": {
+          "gemini": {
+            "requests": 25,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 24,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 31945
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 99,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 98,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 133851
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 9.8,
+      "generatorCpuPercent": 1,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171856008,
+      "server": {
+        "ts": 1797171856011,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 130318336,
+          "heapUsed": 35044832,
+          "heapTotal": 37273600,
+          "external": 23484984,
+          "arrayBuffers": 19488866
+        },
+        "cpuPercent": 0.7,
+        "eventLoopUtilization": 0.007,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.44,
+          "max": 1.5,
+          "mean": 0.93
+        },
+        "handles": {
+          "total": 19,
+          "tcp": 13,
+          "timers": 6
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 0,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 25,
+          "tts": 115,
+          "stt": 0,
+          "other": 59
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 203,
+          "checkedIn": 203,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.1,
+        "rss": 57507840,
+        "counters": {
+          "gemini": {
+            "requests": 25,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 24,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 31945
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 99,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 99,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 137645
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 3.9,
+      "generatorCpuPercent": 0.5,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171857008,
+      "server": {
+        "ts": 1797171857010,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 126664704,
+          "heapUsed": 35634400,
+          "heapTotal": 37273600,
+          "external": 23486226,
+          "arrayBuffers": 19511295
+        },
+        "cpuPercent": 2.6,
+        "eventLoopUtilization": 0.024,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.39,
+          "max": 2.44,
+          "mean": 0.83
+        },
+        "handles": {
+          "total": 23,
+          "tcp": 15,
+          "timers": 8
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 2,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 26,
+          "tts": 118,
+          "stt": 0,
+          "other": 60
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 208,
+          "checkedIn": 208,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.6,
+        "rss": 57573376,
+        "counters": {
+          "gemini": {
+            "requests": 26,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 25,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 33418
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 102,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 100,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 138263
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 7.5,
+      "generatorCpuPercent": 1.3,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171858009,
+      "server": {
+        "ts": 1797171858011,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 126713856,
+          "heapUsed": 35710336,
+          "heapTotal": 40681472,
+          "external": 23488436,
+          "arrayBuffers": 19513505
+        },
+        "cpuPercent": 2.7,
+        "eventLoopUtilization": 0.022,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.38,
+          "max": 1.39,
+          "mean": 0.85
+        },
+        "handles": {
+          "total": 29,
+          "tcp": 19,
+          "timers": 10
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 4,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 27,
+          "tts": 121,
+          "stt": 0,
+          "other": 61
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 213,
+          "checkedIn": 213,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 57573376,
+        "counters": {
+          "gemini": {
+            "requests": 27,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 26,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 34482
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 105,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 101,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 139113
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 7.8,
+      "generatorCpuPercent": 1.1,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171859009,
+      "server": {
+        "ts": 1797171859011,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 126795776,
+          "heapUsed": 35857392,
+          "heapTotal": 40943616,
+          "external": 23575528,
+          "arrayBuffers": 19600597
+        },
+        "cpuPercent": 2.3,
+        "eventLoopUtilization": 0.022,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.4,
+          "max": 1.53,
+          "mean": 0.85
+        },
+        "handles": {
+          "total": 30,
+          "tcp": 19,
+          "timers": 11
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 5,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 28,
+          "tts": 125,
+          "stt": 0,
+          "other": 62
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 218,
+          "checkedIn": 218,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.6,
+        "rss": 57589760,
+        "counters": {
+          "gemini": {
+            "requests": 28,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 27,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 35757
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 108,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 104,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 142850
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 18.6,
+      "generatorCpuPercent": 1.4,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171860010,
+      "server": {
+        "ts": 1797171860012,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 127221760,
+          "heapUsed": 36836808,
+          "heapTotal": 40943616,
+          "external": 23619348,
+          "arrayBuffers": 19644417
+        },
+        "cpuPercent": 1.2,
+        "eventLoopUtilization": 0.011,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.32,
+          "max": 1.35,
+          "mean": 0.89
+        },
+        "handles": {
+          "total": 33,
+          "tcp": 20,
+          "timers": 13
+        },
+        "activeRequests": {
+          "chatStream": 2,
+          "tts": 3,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 29,
+          "tts": 126,
+          "stt": 0,
+          "other": 63
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 222,
+          "checkedIn": 222,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 57589760,
+        "counters": {
+          "gemini": {
+            "requests": 29,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 27,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 35757
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 110,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 107,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 146046
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 13.5,
+      "generatorCpuPercent": 0.7,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171861011,
+      "server": {
+        "ts": 1797171861014,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 127762432,
+          "heapUsed": 36319128,
+          "heapTotal": 41205760,
+          "external": 23576661,
+          "arrayBuffers": 19601730
+        },
+        "cpuPercent": 2.3,
+        "eventLoopUtilization": 0.02,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.49,
+          "max": 1.85,
+          "mean": 0.86
+        },
+        "handles": {
+          "total": 30,
+          "tcp": 20,
+          "timers": 10
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 6,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 29,
+          "tts": 130,
+          "stt": 0,
+          "other": 64
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 223,
+          "checkedIn": 223,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.5,
+        "rss": 57589760,
+        "counters": {
+          "gemini": {
+            "requests": 29,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 28,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 37129
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 112,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 108,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 146806
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 5,
+      "generatorCpuPercent": 1.5,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171862012,
+      "server": {
+        "ts": 1797171862015,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 128040960,
+          "heapUsed": 36914568,
+          "heapTotal": 41205760,
+          "external": 23613868,
+          "arrayBuffers": 19638937
+        },
+        "cpuPercent": 3.2,
+        "eventLoopUtilization": 0.028,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.41,
+          "max": 1.44,
+          "mean": 0.82
+        },
+        "handles": {
+          "total": 37,
+          "tcp": 22,
+          "timers": 15
+        },
+        "activeRequests": {
+          "chatStream": 2,
+          "tts": 5,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 31,
+          "tts": 132,
+          "stt": 0,
+          "other": 65
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 232,
+          "checkedIn": 232,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.5,
+        "rss": 57589760,
+        "counters": {
+          "gemini": {
+            "requests": 31,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 29,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 39041
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 115,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 111,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 152610
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 9,
+      "generatorCpuPercent": 1.9,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171863013,
+      "server": {
+        "ts": 1797171863016,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 128253952,
+          "heapUsed": 36887952,
+          "heapTotal": 41467904,
+          "external": 23680016,
+          "arrayBuffers": 19705085
+        },
+        "cpuPercent": 3,
+        "eventLoopUtilization": 0.027,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.43,
+          "max": 1.97,
+          "mean": 0.8
+        },
+        "handles": {
+          "total": 32,
+          "tcp": 22,
+          "timers": 10
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 8,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 31,
+          "tts": 138,
+          "stt": 0,
+          "other": 66
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 234,
+          "checkedIn": 234,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.7,
+        "rss": 57589760,
+        "counters": {
+          "gemini": {
+            "requests": 31,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 31,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 41589
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 118,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 114,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 158035
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 5.5,
+      "generatorCpuPercent": 1.9,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171864014,
+      "server": {
+        "ts": 1797171864016,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 128335872,
+          "heapUsed": 37683984,
+          "heapTotal": 41467904,
+          "external": 23722177,
+          "arrayBuffers": 19747246
+        },
+        "cpuPercent": 1.6,
+        "eventLoopUtilization": 0.016,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.38,
+          "max": 1.41,
+          "mean": 0.81
+        },
+        "handles": {
+          "total": 32,
+          "tcp": 22,
+          "timers": 10
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 8,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 31,
+          "tts": 142,
+          "stt": 0,
+          "other": 67
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 234,
+          "checkedIn": 234,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.6,
+        "rss": 57638912,
+        "counters": {
+          "gemini": {
+            "requests": 31,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 31,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 41589
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 122,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 118,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 163204
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 30.1,
+      "generatorCpuPercent": 1.1,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171865015,
+      "server": {
+        "ts": 1797171865017,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 128516096,
+          "heapUsed": 36899592,
+          "heapTotal": 41730048,
+          "external": 23704113,
+          "arrayBuffers": 19729182
+        },
+        "cpuPercent": 1.5,
+        "eventLoopUtilization": 0.014,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.4,
+          "max": 1.91,
+          "mean": 0.82
+        },
+        "handles": {
+          "total": 30,
+          "tcp": 22,
+          "timers": 8
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 6,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 31,
+          "tts": 143,
+          "stt": 0,
+          "other": 68
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 234,
+          "checkedIn": 234,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.5,
+        "rss": 57638912,
+        "counters": {
+          "gemini": {
+            "requests": 31,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 31,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 41589
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 125,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 121,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 166247
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 14.7,
+      "generatorCpuPercent": 0.8,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171866016,
+      "server": {
+        "ts": 1797171866017,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 128958464,
+          "heapUsed": 31459008,
+          "heapTotal": 39108608,
+          "external": 23727980,
+          "arrayBuffers": 18722941
+        },
+        "cpuPercent": 5.3,
+        "eventLoopUtilization": 0.022,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.44,
+          "max": 1.44,
+          "mean": 0.82
+        },
+        "handles": {
+          "total": 34,
+          "tcp": 23,
+          "timers": 11
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 5,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 32,
+          "tts": 143,
+          "stt": 0,
+          "other": 69
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 238,
+          "checkedIn": 238,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 57638912,
+        "counters": {
+          "gemini": {
+            "requests": 32,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 31,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 41589
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 126,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 122,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 166953
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 5.7,
+      "generatorCpuPercent": 0.8,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171867016,
+      "server": {
+        "ts": 1797171867017,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 128974848,
+          "heapUsed": 32207880,
+          "heapTotal": 39108608,
+          "external": 22806431,
+          "arrayBuffers": 18831500
+        },
+        "cpuPercent": 2.2,
+        "eventLoopUtilization": 0.02,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.42,
+          "max": 2.76,
+          "mean": 0.8
+        },
+        "handles": {
+          "total": 28,
+          "tcp": 21,
+          "timers": 7
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 3,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 32,
+          "tts": 145,
+          "stt": 0,
+          "other": 70
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 238,
+          "checkedIn": 238,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 57638912,
+        "counters": {
+          "gemini": {
+            "requests": 32,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 31,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 41589
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 129,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 126,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 173263
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 4,
+      "generatorCpuPercent": 1,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171868017,
+      "server": {
+        "ts": 1797171868019,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 128991232,
+          "heapUsed": 32068336,
+          "heapTotal": 39108608,
+          "external": 22810144,
+          "arrayBuffers": 18835213
+        },
+        "cpuPercent": 2.2,
+        "eventLoopUtilization": 0.02,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.25,
+          "max": 1.25,
+          "mean": 0.8
+        },
+        "handles": {
+          "total": 27,
+          "tcp": 18,
+          "timers": 9
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 3,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 33,
+          "tts": 146,
+          "stt": 0,
+          "other": 71
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 243,
+          "checkedIn": 243,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 57671680,
+        "counters": {
+          "gemini": {
+            "requests": 33,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 32,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 42889
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 130,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 127,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 175695
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 7,
+      "generatorCpuPercent": 0.9,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171869018,
+      "server": {
+        "ts": 1797171869020,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 128991232,
+          "heapUsed": 32254400,
+          "heapTotal": 42254336,
+          "external": 22821866,
+          "arrayBuffers": 18846935
+        },
+        "cpuPercent": 1.6,
+        "eventLoopUtilization": 0.015,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.44,
+          "max": 1.76,
+          "mean": 0.93
+        },
+        "handles": {
+          "total": 32,
+          "tcp": 19,
+          "timers": 13
+        },
+        "activeRequests": {
+          "chatStream": 2,
+          "tts": 3,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 34,
+          "tts": 147,
+          "stt": 0,
+          "other": 72
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 247,
+          "checkedIn": 247,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 57671680,
+        "counters": {
+          "gemini": {
+            "requests": 34,
+            "inflight": 2,
+            "maxInflight": 4,
+            "completed": 32,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 42889
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 131,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 128,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 176866
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 15.7,
+      "generatorCpuPercent": 0.6,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171870019,
+      "server": {
+        "ts": 1797171870020,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 129073152,
+          "heapUsed": 33164312,
+          "heapTotal": 42254336,
+          "external": 22854787,
+          "arrayBuffers": 18879856
+        },
+        "cpuPercent": 2.3,
+        "eventLoopUtilization": 0.02,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.46,
+          "max": 1.62,
+          "mean": 0.84
+        },
+        "handles": {
+          "total": 30,
+          "tcp": 20,
+          "timers": 10
+        },
+        "activeRequests": {
+          "chatStream": 1,
+          "tts": 4,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 34,
+          "tts": 151,
+          "stt": 0,
+          "other": 73
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 248,
+          "checkedIn": 248,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 57671680,
+        "counters": {
+          "gemini": {
+            "requests": 34,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 33,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 44481
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 135,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 131,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 182972
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 17,
+      "generatorCpuPercent": 1.1,
+      "activeVus": 10
+    },
+    {
+      "t": 1797171871020,
+      "server": {
+        "ts": 1797171871022,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 129105920,
+          "heapUsed": 32390640,
+          "heapTotal": 40157184,
+          "external": 22920701,
+          "arrayBuffers": 18928299
+        },
+        "cpuPercent": 2.5,
+        "eventLoopUtilization": 0.021,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.44,
+          "max": 1.44,
+          "mean": 0.86
+        },
+        "handles": {
+          "total": 27,
+          "tcp": 19,
+          "timers": 8
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 6,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 34,
+          "tts": 156,
+          "stt": 0,
+          "other": 74
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 250,
+          "checkedIn": 250,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.4,
+        "rss": 57671680,
+        "counters": {
+          "gemini": {
+            "requests": 34,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 34,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 46215
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 138,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 134,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 185636
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 10.2,
+      "generatorCpuPercent": 1.4,
+      "activeVus": 3
+    },
+    {
+      "t": 1797171872021,
+      "server": {
+        "ts": 1797171872023,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 129138688,
+          "heapUsed": 33044872,
+          "heapTotal": 40157184,
+          "external": 22945372,
+          "arrayBuffers": 18970441
+        },
+        "cpuPercent": 1.8,
+        "eventLoopUtilization": 0.015,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.41,
+          "max": 1.44,
+          "mean": 0.81
+        },
+        "handles": {
+          "total": 25,
+          "tcp": 19,
+          "timers": 6
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 4,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 34,
+          "tts": 158,
+          "stt": 0,
+          "other": 75
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 250,
+          "checkedIn": 250,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.5,
+        "rss": 57688064,
+        "counters": {
+          "gemini": {
+            "requests": 34,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 34,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 46215
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 142,
+            "inflight": 4,
+            "maxInflight": 4,
+            "completed": 138,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 191916
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 4.8,
+      "generatorCpuPercent": 1.2,
+      "activeVus": 2
+    },
+    {
+      "t": 1797171873023,
+      "server": {
+        "ts": 1797171873025,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 129138688,
+          "heapUsed": 32534296,
+          "heapTotal": 39108608,
+          "external": 22955630,
+          "arrayBuffers": 18949485
+        },
+        "cpuPercent": 0.6,
+        "eventLoopUtilization": 0.006,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.27,
+          "max": 1.44,
+          "mean": 0.89
+        },
+        "handles": {
+          "total": 23,
+          "tcp": 18,
+          "timers": 5
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 3,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 34,
+          "tts": 158,
+          "stt": 0,
+          "other": 76
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 250,
+          "checkedIn": 250,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.1,
+        "rss": 57688064,
+        "counters": {
+          "gemini": {
+            "requests": 34,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 34,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 46215
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 142,
+            "inflight": 3,
+            "maxInflight": 4,
+            "completed": 139,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 193056
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 10.3,
+      "generatorCpuPercent": 0.5,
+      "activeVus": 2
+    },
+    {
+      "t": 1797171874023,
+      "server": {
+        "ts": 1797171874026,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 129138688,
+          "heapUsed": 32687696,
+          "heapTotal": 39108608,
+          "external": 22944932,
+          "arrayBuffers": 18970001
+        },
+        "cpuPercent": 0.7,
+        "eventLoopUtilization": 0.007,
+        "eventLoopDelayMs": {
+          "p50": 1.04,
+          "p99": 1.17,
+          "max": 1.32,
+          "mean": 0.85
+        },
+        "handles": {
+          "total": 18,
+          "tcp": 15,
+          "timers": 3
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 1,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 34,
+          "tts": 158,
+          "stt": 0,
+          "other": 77
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 250,
+          "checkedIn": 250,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.2,
+        "rss": 57933824,
+        "counters": {
+          "gemini": {
+            "requests": 34,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 34,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 46215
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 142,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 141,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 195803
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 8.7,
+      "generatorCpuPercent": 0.6,
+      "activeVus": 1
+    },
+    {
+      "t": 1797171875024,
+      "server": {
+        "ts": 1797171875026,
+        "blockedOutbound": 0,
+        "blockedHosts": {},
+        "memory": {
+          "rss": 129138688,
+          "heapUsed": 32728688,
+          "heapTotal": 39108608,
+          "external": 22944932,
+          "arrayBuffers": 18970001
+        },
+        "cpuPercent": 0.4,
+        "eventLoopUtilization": 0.005,
+        "eventLoopDelayMs": {
+          "p50": 1.03,
+          "p99": 1.44,
+          "max": 1.59,
+          "mean": 0.89
+        },
+        "handles": {
+          "total": 16,
+          "tcp": 13,
+          "timers": 3
+        },
+        "activeRequests": {
+          "chatStream": 0,
+          "tts": 1,
+          "stt": 0,
+          "other": 0
+        },
+        "totalRequests": {
+          "chatStream": 34,
+          "tts": 158,
+          "stt": 0,
+          "other": 78
+        },
+        "mongoPool": {
+          "created": 4,
+          "closed": 0,
+          "checkedOut": 250,
+          "checkedIn": 250,
+          "checkOutFailed": 0,
+          "inUse": 0
+        }
+      },
+      "mock": {
+        "cpu": 0.1,
+        "rss": 57933824,
+        "counters": {
+          "gemini": {
+            "requests": 34,
+            "inflight": 0,
+            "maxInflight": 4,
+            "completed": 34,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 46215
+          },
+          "openrouter": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "openai": {
+            "requests": 0,
+            "inflight": 0,
+            "maxInflight": 0,
+            "completed": 0,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 0
+          },
+          "fish": {
+            "requests": 142,
+            "inflight": 1,
+            "maxInflight": 4,
+            "completed": 141,
+            "cancelled": 0,
+            "faults": {},
+            "hangUnreleased": 0,
+            "providerMs": 195803
+          },
+          "authRejected": 0,
+          "nonMockKeySeen": 0
+        }
+      },
+      "hostCpuPercent": 18.7,
+      "generatorCpuPercent": 0.5,
+      "activeVus": 1
+    }
+  ]
+}

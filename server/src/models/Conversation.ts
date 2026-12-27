@@ -4,6 +4,7 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 export const PREVIEW_MAX_LENGTH = 120;
 
 export interface IMessage {
+  /** Absent on messages stored before ids were kept. */
   _id?: Types.ObjectId;
   role: 'user' | 'assistant';
   content: string;
@@ -19,6 +20,8 @@ export interface IConversation extends Document {
   titleIsCustom: boolean;
   messages: IMessage[];
   messageCount: number;
+  /** How many messages have already been read for memories (feature A1). */
+  memoryExtractedCount: number;
   lastMessagePreview: string;
   isArchived: boolean;
   deletedAt: Date | null;
@@ -57,7 +60,6 @@ const messageSchema = new Schema<IMessage>(
       default: 0,
     },
   },
-  { _id: true },
 );
 
 const conversationSchema = new Schema<IConversation>(
@@ -91,6 +93,10 @@ const conversationSchema = new Schema<IConversation>(
     messages: [messageSchema],
     // Denormalized so the list endpoint never has to load the messages array.
     messageCount: {
+      type: Number,
+      default: 0,
+    },
+    memoryExtractedCount: {
       type: Number,
       default: 0,
     },

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useChatStore } from '../stores/chatStore';
 import { useAuthStore } from '../stores/authStore';
@@ -6,16 +7,23 @@ import ChatWindow from '../components/ChatWindow';
 import ChatInput from '../components/ChatInput';
 import ConversationList from '../components/ConversationList';
 import VoiceOrb from '../components/VoiceOrb';
+import VoiceModeControl from '../components/VoiceModeControl';
+import ImmersiveVoiceMode from '../components/ImmersiveVoiceMode';
+import { useFeature } from '../utils/features';
 
 const DESKTOP_QUERY = '(min-width: 640px)';
 
 export default function ChatPage() {
+  const navigate = useNavigate();
   const { user, logout } = useAuthStore();
+  const memoryOn = useFeature('memory');
   const openDefaultConversation = useChatStore((s) => s.openDefaultConversation);
   const abortStream = useChatStore((s) => s.abortStream);
+  const activeConversationId = useChatStore((s) => s.activeConversationId);
+  const isLoadingConversation = useChatStore((s) => s.isLoadingConversation);
   const activeTitle = useChatStore((s) => s.activeConversation?.title);
-  const ttsEnabled = useChatStore((s) => s.ttsEnabled);
-  const toggleTts = useChatStore((s) => s.toggleTts);
+  const activeMessageCount = useChatStore((s) => s.activeConversation?.messages?.length);
+  const greet = useChatStore((s) => s.greet);
   const isSidebarOpen = useChatStore((s) => s.isSidebarOpen);
   const setSidebarOpen = useChatStore((s) => s.setSidebarOpen);
   const error = useChatStore((s) => s.error);
@@ -23,12 +31,23 @@ export default function ChatPage() {
 
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const defaultBootstrapAttempted = useRef(false);
+  const [isVoiceMode, setIsVoiceMode] = useState(false);
 
   // Only auto-open if there's no conversation yet (avoids refetch + the
   // "connecting" flash on every route-away-and-back).
   useEffect(() => {
-    if (!useChatStore.getState().activeConversation) openDefaultConversation();
-  }, [openDefaultConversation]);
+    if (defaultBootstrapAttempted.current || activeConversationId || isLoadingConversation) return;
+    defaultBootstrapAttempted.current = true;
+    openDefaultConversation();
+  }, [openDefaultConversation, activeConversationId, isLoadingConversation]);
+
+  // A new chat opens with the persona talking first. Voice mode handles its
+  // own (spoken) greeting, so only text chat greets here.
+  useEffect(() => {
+    if (isVoiceMode || activeMessageCount !== 0) return;
+    void greet();
+  }, [activeConversationId, activeMessageCount, greet, isVoiceMode]);
 
   // Close the mobile drawer when the viewport crosses into desktop, otherwise
   // the body scroll lock below would survive with no visible way to release it.
@@ -87,6 +106,15 @@ export default function ChatPage() {
 
   const initial = (user?.name || 'T').charAt(0).toUpperCase();
 
+  const startVoiceMode = () => {
+    setSidebarOpen(false);
+    setIsVoiceMode(true);
+  };
+
+  if (isVoiceMode) {
+    return <ImmersiveVoiceMode onExit={() => setIsVoiceMode(false)} />;
+  }
+
   return (
     <div className="flex h-screen bg-ink">
       {/* Sidebar */}
@@ -99,18 +127,26 @@ export default function ChatPage() {
         <ConversationList />
 
         <div className="flex flex-col gap-3 border-t border-line/60 px-4 py-4">
-          <div className="flex items-center justify-between rounded-2xl border border-line/60 bg-clay/20 px-4 py-3">
-            <div className="flex items-center gap-2.5">
-              <WaveIcon active={ttsEnabled} />
-              <div>
-                <p className="font-sans text-sm text-linen">Voice mode</p>
-                <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-linen-dim">
-                  {ttsEnabled ? 'On' : 'Off'}
-                </p>
-              </div>
-            </div>
-            <Switch checked={ttsEnabled} onChange={toggleTts} label="Toggle voice mode" />
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/switch-persona')}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-line/60 px-4 py-3 font-sans text-sm font-medium text-linen transition-colors duration-150 hover:border-ember hover:text-ember active:scale-[0.98]"
+          >
+            <PeopleIcon />
+            Switch persona
+          </button>
+
+          {memoryOn && (
+            <button
+              type="button"
+              onClick={() => navigate('/memories')}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-line/60 px-4 py-3 font-sans text-sm font-medium text-linen transition-colors duration-150 hover:border-ember hover:text-ember active:scale-[0.98]"
+            >
+              Memories
+            </button>
+          )}
+
+          <VoiceModeControl onStart={startVoiceMode} />
 
           <div className="flex items-center gap-3 rounded-2xl border border-line/60 px-3 py-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-ember to-ember-dim font-sans text-sm font-semibold text-ink">
@@ -169,6 +205,33 @@ export default function ChatPage() {
 
               <ConversationList />
 
+              <div className="space-y-3 px-4 pb-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSidebarOpen(false);
+                    navigate('/switch-persona');
+                  }}
+                  className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-line/60 px-4 py-3 font-sans text-sm font-medium text-linen transition-colors duration-150 hover:border-ember hover:text-ember active:scale-[0.98]"
+                >
+                  <PeopleIcon />
+                  Switch persona
+                </button>
+                {memoryOn && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSidebarOpen(false);
+                      navigate('/memories');
+                    }}
+                    className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-line/60 px-4 py-3 font-sans text-sm font-medium text-linen transition-colors duration-150 hover:border-ember hover:text-ember active:scale-[0.98]"
+                  >
+                    Memories
+                  </button>
+                )}
+                <VoiceModeControl onStart={startVoiceMode} />
+              </div>
+
               <div className="flex items-center gap-3 border-t border-line/60 px-4 py-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-ember to-ember-dim font-sans text-sm font-semibold text-ink">
                   {initial}
@@ -179,13 +242,21 @@ export default function ChatPage() {
                   </p>
                   <p className="truncate font-mono text-[10px] text-linen-dim">{user?.email}</p>
                 </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex min-h-10 shrink-0 items-center rounded-full border border-line px-3 font-mono text-[11px] uppercase tracking-[0.18em] text-linen-dim transition-colors duration-150 hover:border-ember hover:text-ember"
+                >
+                  Sign out
+                </button>
               </div>
             </motion.aside>
           </>
         )}
       </AnimatePresence>
 
-      {/* Main column */}
+      {/* Main column. min-w-0 lets it shrink below its content, so a long
+          conversation title truncates instead of widening the page on phones. */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between gap-2 px-4 py-3 sm:px-8 sm:py-4">
           <div className="flex min-w-0 items-center gap-2">
@@ -205,32 +276,22 @@ export default function ChatPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleTts}
-              aria-pressed={ttsEnabled}
-              className={`flex min-h-10 items-center gap-2 rounded-full border px-4 font-mono text-[11px] uppercase tracking-[0.18em] transition-all duration-150 active:scale-95 ${
-                ttsEnabled
-                  ? 'border-ember/50 bg-ember/10 text-ember'
-                  : 'border-line text-linen-dim hover:text-linen'
-              }`}
-            >
-              <WaveIcon active={ttsEnabled} small />
-              Voice
-            </button>
+            <VoiceModeControl compact onStart={startVoiceMode} />
 
             <button
               type="button"
-              disabled
-              title="Personas — coming soon"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-linen-dim opacity-50"
+              onClick={() => navigate('/switch-persona')}
+              title="Switch persona"
+              aria-label="Switch persona"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-linen-dim transition-colors duration-150 hover:border-ember hover:text-ember"
             >
               <PeopleIcon />
             </button>
 
+            {/* Phones: Sign out lives in the drawer, so the header fits. */}
             <button
               onClick={handleLogout}
-              className="flex min-h-10 items-center rounded-full border border-line px-4 font-mono text-[11px] uppercase tracking-[0.18em] text-linen-dim transition-all duration-150 hover:border-ember hover:text-ember active:scale-95"
+              className="hidden min-h-10 items-center rounded-full border border-line px-4 font-mono sm:flex text-[11px] uppercase tracking-[0.18em] text-linen-dim transition-all duration-150 hover:border-ember hover:text-ember active:scale-95"
             >
               Sign out
             </button>
@@ -272,35 +333,6 @@ export default function ChatPage() {
   );
 }
 
-function Switch({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={onChange}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-150 ${
-        checked ? 'bg-ember' : 'bg-clay-2'
-      }`}
-    >
-      <span
-        className={`absolute top-0.5 h-5 w-5 rounded-full bg-linen transition-transform duration-150 ${
-          checked ? 'translate-x-5' : 'translate-x-0.5'
-        }`}
-      />
-    </button>
-  );
-}
-
 function PeopleIcon() {
   return (
     <svg
@@ -318,28 +350,6 @@ function PeopleIcon() {
       <circle cx="9" cy="7" r="4" />
       <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
       <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  );
-}
-
-function WaveIcon({ active, small }: { active: boolean; small?: boolean }) {
-  const s = small ? 14 : 16;
-  return (
-    <svg
-      width={s}
-      height={s}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      aria-hidden="true"
-      className={active ? 'text-ember' : ''}
-    >
-      <line x1="4" y1="9" x2="4" y2="15" />
-      <line x1="9" y1="6" x2="9" y2="18" />
-      <line x1="14" y1="3" x2="14" y2="21" />
-      <line x1="19" y1="7" x2="19" y2="17" />
     </svg>
   );
 }

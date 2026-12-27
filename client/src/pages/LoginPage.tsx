@@ -3,12 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuthStore } from '../stores/authStore';
 import VoiceOrb from '../components/VoiceOrb';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const { login, isLoading, error, clearError } = useAuthStore();
+  const { login, isLoading, error, clearError, enterGuest } = useAuthStore();
   const navigate = useNavigate();
 
   const handleSubmit = async (e: FormEvent) => {
@@ -19,6 +20,11 @@ export default function LoginPage() {
     } catch {
       // Error is set in the store
     }
+  };
+
+  const handleGuest = () => {
+    enterGuest();
+    navigate('/');
   };
 
   return (
@@ -53,11 +59,21 @@ export default function LoginPage() {
           </motion.div>
         )}
 
+        <GoogleSignInButton text="signin_with" onSuccess={() => navigate('/')} />
+
+        <div className="my-8 flex items-center gap-4" aria-hidden="true">
+          <span className="h-px flex-1 bg-line/70" />
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-linen-dim/60">
+            or use email
+          </span>
+          <span className="h-px flex-1 bg-line/70" />
+        </div>
+
         <motion.div
           initial={{ opacity: 0, x: -10 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.2 }}
-          className="mb-16"
+          className="mb-6"
         >
           <label htmlFor="email" className="mb-3 block font-sans text-[15px] font-medium text-linen">
             Email
@@ -142,6 +158,14 @@ export default function LoginPage() {
           Make a bestie
         </Link>
       </p>
+
+      <button
+        type="button"
+        onClick={handleGuest}
+        className="mt-4 font-mono text-[12px] uppercase tracking-[0.18em] text-linen-dim/70 underline decoration-dotted underline-offset-4 transition-colors hover:text-linen-dim"
+      >
+        Continue as guest
+      </button>
 
       <div className="mt-10 flex items-center gap-4 font-mono text-[10px] uppercase tracking-[0.14em] text-linen-dim/60">
         <span className="flex items-center gap-1.5">

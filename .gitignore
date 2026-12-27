@@ -5,14 +5,32 @@ node_modules/
 server/dist/
 client/dist/
 
-# TTS model — ~330 MB, downloaded via `npm run download-tts-model -w server`
-server/.tts-models/
+
+# Voice-performance metrics (JSONL, see docs/deployment.md)
+server/logs/
 
 # Environment
 .env
-.env.local
-.env.production
-.env.staging
+.env.*
+!.env.example
+
+# Keys, certificates, cloud credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.p8
+*.crt
+*.keystore
+*.jks
+id_rsa*
+id_ed25519*
+service-account*.json
+*-credentials.json
+credentials.json
+.npmrc
+.vercel/
+.netlify/
 
 # IDE
 .vscode/
@@ -35,8 +53,17 @@ coverage/
 # Misc
 .cache/
 .temp/
-# Agent tooling scratch
-.agents/
-.lavish/
-.claude-flow/sessions/
-skills-lock.json
+
+# Agent/tool state and local instruction directories
+**/.claude/
+**/.claude-flow/
+**/.lavish/
+**/.agents/
+
+# Load-test env holds only fake keys (see tests/load/.env.loadtest)
+!tests/load/.env.loadtest
+tests/load/.data/
+
+# Playwright output
+client/test-results/
+client/playwright-report/

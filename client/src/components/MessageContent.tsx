@@ -32,9 +32,7 @@ function nodeText(node: unknown): string {
 
 /** Read the language hint off a fenced block's inner <code class="language-ts">. */
 function nodeLang(node: unknown): string {
-  const n = node as
-    | { children?: Array<{ properties?: { className?: unknown } }> }
-    | undefined;
+  const n = node as { children?: Array<{ properties?: { className?: unknown } }> } | undefined;
   const className = n?.children?.[0]?.properties?.className;
   const list = Array.isArray(className) ? className : [];
   for (const c of list) {
@@ -88,9 +86,7 @@ const components: Components = {
   // the common `className.includes('language-')` check misses that case.
   // The trailing newline before the closing fence is markdown syntax, not
   // content: pasting it would add a stray blank line to the user's clipboard.
-  pre: ({ node }) => (
-    <CodeBlock code={nodeText(node).replace(/\n$/, '')} lang={nodeLang(node)} />
-  ),
+  pre: ({ node }) => <CodeBlock code={nodeText(node).replace(/\n$/, '')} lang={nodeLang(node)} />,
 
   // Only inline code reaches this: `pre` above ignores its rendered children.
   code: ({ children }) => <code className="msg-inline-code">{children}</code>,

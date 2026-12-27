@@ -10,12 +10,12 @@
 │           │      │           │      │               │
 │ _id       │      │ _id       │      │ _id           │
 │ email     │      │ userId ──►│      │ userId ──►    │
-│ password  │      │ name      │      │ personaId ──► │
-│ name      │      │ archetype │      │ avatarId      │
-│ activeP.  │      │ avatarId  │      │ title         │
-│ prefs     │      │ traits{}  │      │ messages[]    │
+│ password? │      │ name      │      │ personaId ──► │
+│ providers │      │ archetype │      │ avatarId      │
+│ googleSub?│      │ avatarId  │      │ title         │
+│ name      │      │ traits{}  │      │ messages[]    │
+│ prefs     │      │           │      │ archived      │
 └──────────┘      └──────────┘      │ lastMessageAt │
-                                       │ isArchived   │
                                        └──────────────┘
 
 Only three collections: User, Persona, Conversation. There are no
@@ -31,9 +31,10 @@ SemanticMemory / EpisodicMemory collections (that memory design was removed).
 | Field | Type | Constraints | Description |
 |-------|------|-------------|-------------|
 | `email` | String | required, unique, lowercase, trimmed | User's email |
-| `password` | String | required, min 8 chars | bcrypt-hashed password |
+| `password` | String | hidden by default, min 8 chars | bcrypt hash; present only when `password` is a provider |
 | `name` | String | required, trimmed | Display name |
-| `authProvider` | String | default: 'local' | Auth provider (future: Google) |
+| `authProviders` | String[] | enum: password/google, non-empty | Honest set of usable login methods |
+| `googleSubject` | String | optional, partial unique | Stable Google `sub`; required for Google accounts |
 | `activePersonaId` | ObjectId | ref: Persona | Currently selected persona |
 | `preferences` | Mixed | default: {} | User preferences (theme, etc.) |
 | `createdAt` | Date | auto | Creation timestamp |
@@ -41,13 +42,19 @@ SemanticMemory / EpisodicMemory collections (that memory design was removed).
 
 **Hooks:**
 - `pre('save')` — Hashes password with bcrypt (12 salt rounds) if modified
-- `post('save')` — Error handler for duplicate key (11000) → throws AppError(409)
+- `pre('validate')` — Requires a password or Google subject for each declared provider
 
 **Methods:**
-- `comparePassword(candidate)` — bcrypt comparison, returns boolean
+- `comparePassword(candidate)` — bcrypt comparison for password accounts; always false for Google-only users
 
 **Indexes:**
 - `{ email: 1 }` — unique, for login lookup
+- `{ googleSubject: 1 }` — partial unique for documents where the stable subject is a string
+
+Existing users are backfilled idempotently with `npm run migrate:auth -w server`.
+The migration derives providers from durable credentials, removes the legacy
+single-provider label, refuses accounts with no usable credential, and creates
+the partial unique index.
 
 ---
 
@@ -59,7 +66,7 @@ SemanticMemory / EpisodicMemory collections (that memory design was removed).
 |-------|------|-------------|-------------|
 | `userId` | ObjectId | required, ref: User | Owner of this persona |
 | `name` | String | required, trimmed, max 50 | Persona's display name |
-| `archetype` | String | required, enum: mentor/friend/therapist/coach | Behavioral template |
+| `archetype` | String | required, enum: mentor/friend | Behavioral template |
 | `avatarId` | String | required | Reference to avatar in manifest |
 | `traits` | Embedded Doc | required | 5 personality sliders |
 | `traits.directness` | Number | required, 1-10, default: archetype default | How direct the persona is |
@@ -117,17 +124,14 @@ SemanticMemory / EpisodicMemory collections (that memory design was removed).
 | `messages.timestamp` | Date | default: Date.now | When sent |
 | `messages.tokenCount` | Number | default: 0 | Token count (reserved for future use) |
 | `lastMessageAt` | Date | default: Date.now | Last activity time |
-| `titleIsCustom` | Boolean | default: false | Preserves manual renames |
-| `messageCount` | Number | default: 0 | Summary count without reading history |
-| `lastMessagePreview` | String | maximum: 120 characters | Summary snippet |
-| `isArchived` | Boolean | default: false | Soft deletion |
-| `deletedAt` | Date/null | default: null | Deletion timestamp |
+| `messageCount` | Number | default: 0 | Denormalized list count |
+| `lastMessagePreview` | String | max 120 | Denormalized sidebar preview |
+| `isArchived` | Boolean | default: false | Soft-delete state |
+| `deletedAt` | Date/null | default: null | Soft-delete timestamp |
 | `createdAt` | Date | auto | Creation timestamp |
 | `updatedAt` | Date | auto | Last update timestamp |
 
-**Important:** New message sub-documents have `_id` values. The SSE `done`
-message ID matches the persisted assistant message. Historical messages may
-lack IDs. The schema has no TTL index.
+**Important:** Message sub-documents use `_id: false` to reduce document size.
 
 **Methods:**
 - `addMessage(role, content, tokenCount?)` — Push a message with defaults
@@ -138,7 +142,7 @@ lack IDs. The schema has no TTL index.
 > conversation can't clobber each other.
 
 **Indexes:**
-- `{ userId: 1, isArchived: 1, lastMessageAt: -1 }` — active history summaries
+- `{ userId: 1, isArchived: 1, lastMessageAt: -1 }` — active conversation list sorted by recency
 
 **Example document:**
 ```json
@@ -162,7 +166,10 @@ lack IDs. The schema has no TTL index.
     }
   ],
   "lastMessageAt": "2024-01-15T10:31:05Z",
+  "messageCount": 2,
+  "lastMessagePreview": "That's a big decision. What's driving this thought?",
   "isArchived": false,
+  "deletedAt": null,
   "createdAt": "2024-01-15T10:30:00Z"
 }
 ```
@@ -185,10 +192,13 @@ actually ships.
 
 ### Conversation retention
 
-History is permanent until soft deletion, which sets `isArchived` and `deletedAt`
-and hides the conversation from normal reads and writes. The old `expiresAt`
-field is unused. Older databases require the existing multi-conversation
-migration to remove the TTL index and backfill summary fields; changing the
-Mongoose schema does not remove a live index. Monitor storage growth and back
-up before migration. Already expired documents cannot be recovered without a
-backup.
+Conversation history is permanent until the supported soft-delete lifecycle
+archives it. The former `expiresAt_1` TTL index deleted idle chats after 48
+hours and must be removed once with the existing multi-conversation migration:
+
+```
+cd server && npx tsx src/scripts/migrate-multiconvo.ts
+```
+
+Already TTL-deleted data cannot be recovered. Stale `expiresAt` fields are
+harmless after the destructive index is gone.

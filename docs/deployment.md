@@ -2,10 +2,6 @@
 
 > How to deploy AI Bestie to production.
 
-The domains below are examples, not verified staging or production URLs. See
-[production-readiness.md](./production-readiness.md) for the current local
-verification results and the hosted release checks still required.
-
 ## Architecture Overview
 
 ```
@@ -32,32 +28,35 @@ verification results and the hosted release checks still required.
 └──────┬──────────┬───────────────────────────────────┘
        │          │
        │          │
-┌──────▼───┐ ┌───▼────────────────────┐
-│ MongoDB  │ │ Google Gemini API      │
-│ (local or│ │ (free tier, primary)   │
-│  Atlas M0)│ │ + OpenRouter (free,    │
-│          │ │   fallback)            │
-└──────────┘ └────────────────────────┘
+┌──────▼───┐ ┌───▼────────────────────┐ ┌──────────────────┐
+│ MongoDB  │ │ Google Gemini API      │ │ Fish Audio API   │
+│ (local or│ │ (free tier, primary)   │ │ (voice replies,  │
+│  Atlas M0)│ │ + OpenRouter (free,    │ │  TTS)            │
+│          │ │   fallback)            │ │                  │
+└──────────┘ └────────────────────────┘ └──────────────────┘
 ```
 
-This is a free-tier deployment: no Redis, no background workers, no paid LLM
-APIs, no vector search. The backend is a single Express process.
+The baseline is a free-tier deployment: no Redis, no background workers, no
+paid chat-generation API, and no vector search. The backend is a single,
+small Express process (no in-process models), so it fits a 512 MB Render
+instance. Fish Audio (voice replies) is the only metered external path.
 
 ## Prerequisites
 
 ### Required Accounts
 
-| Service | Purpose | Free Tier |
-|---------|---------|-----------|
-| MongoDB (local or Atlas) | Database | Local: free. Atlas M0: 512MB free |
-| Render | Backend hosting | Free tier (spins down on idle) |
-| Vercel | Frontend hosting | Free tier available |
-| Google AI Studio | Gemini Flash API (primary chat) | Free tier (~1500 RPD) |
-| OpenRouter | Free chat models (fallback) | Free models with per-model RPM/daily caps |
+| Service                  | Purpose                             | Free Tier                                 |
+| ------------------------ | ----------------------------------- | ----------------------------------------- |
+| MongoDB (local or Atlas) | Database                            | Local: free. Atlas M0: 512MB free         |
+| Render                   | Backend hosting                     | Free tier (spins down on idle)            |
+| Vercel                   | Frontend hosting                    | Free tier available                       |
+| Google Cloud Console     | Google Identity Services Web client | Free                                      |
+| Google AI Studio         | Gemini Flash API (primary chat)     | Free tier; quotas vary by project/model   |
+| OpenRouter               | Free chat models (fallback)         | Free models with per-model RPM/daily caps |
+| Fish Audio               | Voice replies (TTS)                 | `s2.1-pro-free` model; usage may be billed |
 
-**Not used (intentionally free-tier-only):** Anthropic Claude (paid), OpenAI
-GPT/Whisper (paid), Voyage embeddings (paid), Atlas Vector Search (needs M10+),
-Upstash/Redis + BullMQ background workers (not needed — no memory extraction).
+**Not used:** Anthropic Claude, OpenAI chat generation, Voyage embeddings,
+Atlas Vector Search (needs M10+), or Redis/BullMQ workers.
 
 ### Environment Variables (Production)
 
@@ -68,21 +67,91 @@ PORT=3001
 MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/ai-bestie
 JWT_SECRET=<generate-64-char-random-string>
 CLIENT_URL=https://ai-bestie.vercel.app
+GOOGLE_CLIENT_ID=1234567890-example.apps.googleusercontent.com
 
 # LLM APIs (free tiers)
 GEMINI_API_KEY=...            # Google AI Studio — primary chat provider
-GEMINI_MODEL=gemini-flash-latest
+GEMINI_MODEL=gemini-3.5-flash-lite    # lowest-latency first (~1s TTFT on free tier)
+GEMINI_FALLBACK_MODELS=gemini-flash-lite-latest,gemini-3.8-flash
+GEMINI_VOICE_MODELS=gemini-3.5-flash-lite,gemini-flash-lite-latest  # voice turns only
+LLM_VOICE_HEDGE_MS=2000       # voice: race the next model if no token by then
+LLM_VOICE_FIRST_TOKEN_MS=6000 # voice: give up on a model with no token by then
+MEMORY_IDLE_MS=120000        # memory (flag `memory`): read a chat this long after its last turn
+
 OPENROUTER_API_KEY=...        # OpenRouter — fallback (free models)
+OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free
 
-# TTS (neural voice replies; optional — falls back to browser voice if absent)
+# TTS — Fish Audio voice replies (falls back to the browser voice without a key)
 TTS_ENABLED=true
-# TTS_MODEL_PATH defaults to server/.tts-models/kokoro-multi-lang-v1_0
-TTS_MODEL_VERSION=v1_0
-TTS_SID=3      # af_heart
-TTS_SPEED=0.95
+FISH_API_KEY=...
+FISH_TTS_MODEL=s2.1-pro-free
+FISH_VOICE_ID=711cf3ed00ab441a8f54a45058047b7a  # id from fish.audio/m/<id>
+# FISH_TTS_SPEED=1    # 0.5-2.0
+# FISH_TTS_LATENCY=   # low | balanced | normal
+# FISH_TTS_FORMAT=mp3 # mp3 | wav | opus
+# Request tuning (defaults shown)
+# TTS_CONCURRENCY=4
+# TTS_MAX_QUEUE=8
+# TTS_PER_USER_ACTIVE=2       # one user's reply holds at most this many slots
+# TTS_PER_USER_QUEUE=4        # …and this many waiting places
+# TTS_QUEUE_TIMEOUT_MS=10000
+# TTS_INFERENCE_TIMEOUT_MS=20000
+# TTS_STREAM=true      # false = kill switch: buffered mp3 for every client
 
-# No Anthropic/OpenAI/Voyage/Redis keys — those services are not used.
+# Voice-performance metrics (JSONL; timings/sizes/outcomes only, no content).
+# Always on stdout; set a directory to also write voice-metrics-YYYY-MM-DD.jsonl.
+# Defaults to server/logs outside production, off in production.
+# VOICE_METRICS_DIR=
+#
+# Each voice turn carries one id (X-Voice-Turn header) through the browser's
+# stage timeline (voice.turn.client, posted to /api/metrics/voice) and the
+# server's stt.transcribe / chat.turn / tts.synth lines. Join them with:
+#   npm run voice-report -w server [-- --last 20 | --file <jsonl> | --json]
+# Production has no file by default: set VOICE_METRICS_DIR or save stdout and
+# pass --file.
+
+# No Anthropic, OpenAI chat-generation, Voyage, or Redis keys are used.
 ```
+
+The checked-in defaults follow Google's current stable [Gemini model
+catalog](https://ai.google.dev/gemini-api/docs/models) and OpenRouter's
+maintained [free-model router](https://openrouter.ai/collections/free-models/).
+Keep the ordered lists environment-configurable because actual free-tier
+capacity and account access can differ by project and region.
+
+Set `VITE_GOOGLE_CLIENT_ID` to that **same public Web client ID** in the
+Vercel project environment before building the client. It is build-time Vite
+configuration, not a secret. Google sign-in is intentionally disabled when a
+deployment does not configure the client ID; password auth continues to work.
+
+## Google Cloud Console setup
+
+This app uses the [Google Identity Services web ID-token
+flow](https://developers.google.com/identity/gsi/web/guides/overview), not an
+authorization-code redirect and not a Google client secret.
+
+1. In Google Cloud Console, configure the OAuth consent screen for the app.
+2. Open **APIs & Services → Credentials → Create credentials → OAuth client ID**.
+3. Choose **Web application**.
+4. Add these **Authorized JavaScript origins** (scheme, host, and development
+   port must match exactly):
+   - local: `http://localhost:5173`
+   - current production frontend: `https://ai-bestie.vercel.app`
+   - add the actual custom production origin too if it differs
+5. Do not add an authorized redirect URI for this popup callback flow.
+6. Copy the resulting `*.apps.googleusercontent.com` value into both:
+   - Render/server: `GOOGLE_CLIENT_ID`
+   - Vercel/client build: `VITE_GOOGLE_CLIENT_ID`
+
+The backend uses Google's supported Node library to [verify the ID token and
+audience](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token).
+It requires a verified email and keys provider identity by Google's stable
+`sub`, never by a browser-decoded email claim.
+
+**Credential handoff required after deploy:** the owner supplies one public
+Web OAuth client ID and confirms the exact production frontend origin. No
+client secret is required or accepted. Preview deployment URLs work only if
+their exact origin is also registered; prefer a stable production domain.
 
 ## Backend Deployment (Render)
 
@@ -94,9 +163,10 @@ services:
     name: ai-bestie-api
     runtime: node
     plan: free
-    # Download the TTS model at build time (it's gitignored) and build the server.
-    buildCommand: npm install && npm run download-tts-model -w server && npm run build:server
-    startCommand: npm start
+    # --include=dev: NODE_ENV=production would otherwise skip TypeScript.
+    buildCommand: npm ci --include=dev && npm run build:server
+    startCommand: npm start -w server
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
@@ -109,25 +179,26 @@ services:
       - key: OPENROUTER_API_KEY
         sync: false
       - key: TTS_ENABLED
-        value: "true"
+        value: 'true'
+      - key: FISH_API_KEY
+        sync: false
+      - key: FISH_TTS_MODEL
+        value: s2.1-pro-free
+      - key: FISH_VOICE_ID
+        sync: false
       - key: CLIENT_URL
         value: https://ai-bestie.vercel.app
+      - key: GOOGLE_CLIENT_ID
+        sync: false
 
 # No background worker service — there is no memory-extraction job to run.
 ```
 
 ### Start Command
 
-The production server runs the compiled TypeScript. From the repository root,
-`npm start` delegates to the server workspace, where the command is
-`node scripts/with-tts-env.cjs node dist/server.js` — the wrapper sets
-`LD_LIBRARY_PATH` (or `DYLD_LIBRARY_PATH` on macOS) so the `sherpa-onnx-node`
-native addon can find its prebuilt shared libraries. If you set a custom start
-command, prefix it with the lib path, e.g.:
-
-```bash
-LD_LIBRARY_PATH=$(npm root)/sherpa-onnx-linux-x64:$LD_LIBRARY_PATH node dist/server.js
-```
+The production server runs the compiled TypeScript: `npm start -w server`
+(`node dist/server.js`). Nothing native or model-sized is installed, so the
+free 512 MB instance is enough.
 
 ### Build Step
 
@@ -139,49 +210,52 @@ cd server && npx tsc
 cd client && npm run build
 ```
 
-## TTS Setup
+## TTS Setup (Fish Audio)
 
-Voice replies use **Kokoro** via the `sherpa-onnx-node` native addon, running
-**in-process** (no sidecar — keeps the app on a single Render free web service).
+Voice replies are synthesized by the hosted Fish Audio API
+(`server/src/services/fishAudioTts.ts`), one request per speech chunk.
 
-1. **Download the model** (one-time, ~360 MB, gitignored). Defaults to Kokoro
-   v1.0 multi-lang (53 speakers), which sounds markedly less robotic than the
-   old v0_19. The render.yaml build command above runs this automatically; for
-   a manual deploy:
-   ```bash
-   npm run download-tts-model -w server   # → server/.tts-models/kokoro-multi-lang-v1_0/
-   ```
-2. **Native libraries**: the addon's shared libraries must be on the linker
-   path *before* Node starts. `npm start` handles this via
-   `server/scripts/with-tts-env.cjs`. If you set a custom start command, prefix
-   `LD_LIBRARY_PATH` as shown in the Start Command section.
-3. **Env vars**: `TTS_ENABLED=true` (default). `TTS_MODEL_VERSION` picks the
-   Kokoro release (`v1_0` default, `v0_19` legacy) and with it the default
-   model path and valid speaker-id range. `TTS_MODEL_PATH` only needs setting
-   for a custom/int8 model. `TTS_SID` selects the speaker, `TTS_SPEED` the
-   rate.
-4. **Fallback**: the client chooses neural or browser voice when the page loads.
-   If neural TTS is unavailable then, it chooses browser `speechSynthesis`.
-   Once neural voice is selected, a failed chunk shows a visible error and the
-   complete text remains in chat. The client does not change voices mid-reply.
+1. **Key**: create an API key at https://fish.audio and set `FISH_API_KEY` on
+   Render. A pasted `Bearer <key>` also works.
+2. **Voice**: open any voice on fish.audio (Discover, or your own clone) and
+   copy the 32-character id from its URL (`fish.audio/m/<id>`) into
+   `FISH_VOICE_ID` (`FISH_REFERENCE_ID` is the older name).
+   `FISH_TTS_MODEL` (`s2.1-pro-free`), `FISH_TTS_SPEED` (0.5–2.0),
+   `FISH_TTS_LATENCY` (`low`/`balanced`/`normal`) and `FISH_TTS_FORMAT`
+   (`mp3`, `wav` or `opus`) are optional. Restart after changing any of them.
+   **Streaming:** browsers with Web Audio ask for `stream: true` and get raw
+   24 kHz PCM (`Content-Type: audio/pcm;rate=24000`) forwarded as Fish Audio
+   generates it, so a reply starts playing ~0.4s after the request instead of
+   after the whole chunk (1.5-3s). `FISH_TTS_FORMAT` then applies only to
+   the buffered path. `TTS_STREAM=false` switches every client back to
+   buffered audio with no client deploy. The `/api` proxy must not buffer or
+   compress responses (Vercel rewrites and Render don't; chat SSE relies on
+   the same).
+3. **Load limits**: `TTS_CONCURRENCY` (4) requests run at once;
+   `TTS_MAX_QUEUE` (8) may wait — beyond that `/api/tts` answers 503 with
+   `Retry-After: 1`. Waiting longer than `TTS_QUEUE_TIMEOUT_MS` (10s) or
+   taking longer than `TTS_INFERENCE_TIMEOUT_MS` (20s, which also aborts the
+   upstream call) answers 503, and the client skips that chunk (or uses the
+   browser voice if nothing has played yet). An upstream 429 is treated like a
+   full queue (503 + `Retry-After: 1`).
+   The queue is fair across users: each user runs at most
+   `TTS_PER_USER_ACTIVE` (2) and waits in at most `TTS_PER_USER_QUEUE` (4)
+   places, and a free slot goes to the waiting user with the fewest jobs
+   running. Fairness does not add capacity: the 25-user mock test needs more
+   Fish slots than 4 (see `audit/PHASE2.md` B4), so raise `TTS_CONCURRENCY`
+   only as far as your Fish Audio plan's concurrency limit allows.
+4. **Health & logs**: `GET /api/tts/health` (no auth, no content) reports
+   availability, model, queue depth and counters. A rejected key, missing
+   credit or unknown voice/model (Fish HTTP 400/401/402/403/404) is printed
+   once to the server console and shown as `error` there. Each synthesis logs
+   one JSON line (`evt: "tts.synth"`) with ids, text length, queue wait,
+   request time and bytes — never the text.
+5. **Fallback**: with no key, `TTS_ENABLED=false`, or any Fish failure,
+   `/api/tts` returns 503 and the client uses the browser `speechSynthesis`
+   voice — voice replies keep working, just lower quality.
 
-### 512 MB RAM caveat (free tier)
-
-The FP32 Kokoro model (`kokoro-multi-lang-v1_0`, ~360 MB on disk) can use
-~450–650 MB resident RAM once loaded, which may exceed a Render free
-instance's 512 MB limit and get OOM-killed. If that happens:
-
-- Switch to the **int8-quantized** Kokoro model (~half the RSS):
-  ```bash
-  # download kokoro-int8-multi-lang-v1_1.tar.bz2 instead, extract to
-  # server/.tts-models/kokoro-int8-multi-lang-v1_1/, and set:
-  TTS_MODEL_PATH=server/.tts-models/kokoro-int8-multi-lang-v1_1
-  ```
-  (It's multilingual; pick an English speaker id — 0–10 are English voices.)
-- Or set `TTS_ENABLED=false` to skip neural TTS entirely (voice replies fall
-  back to the browser voice).
-
-Local development is unaffected — your dev machine has ample RAM.
+**Privacy & cost**: reply text is sent to Fish Audio for synthesis, and usage
+may be billed per character on paid models.
 
 ## Frontend Deployment (Vercel)
 
@@ -189,32 +263,35 @@ Local development is unaffected — your dev machine has ample RAM.
 
 ```json
 {
-  "buildCommand": "cd client && npm run build",
+  "buildCommand": "npm run build -w client",
   "outputDirectory": "client/dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://YOUR-BACKEND.example/api/:path*" },
-    { "source": "/avatars/:path*", "destination": "https://YOUR-BACKEND.example/avatars/:path*" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/api/:path*", "destination": "https://ai-bestie-api.onrender.com/api/:path*" },
+    {
+      "source": "/avatars/:path*",
+      "destination": "https://ai-bestie-api.onrender.com/avatars/:path*"
+    },
+    { "source": "/:path*", "destination": "/index.html" }
   ]
 }
 ```
 
-Replace the backend placeholder with the actual HTTPS origin. API and avatar
-rewrites precede the SPA fallback. Keep browser API calls relative to the frontend
-origin so production cookie authentication can work through the proxy. Validate
-cookie forwarding and unbuffered SSE in staging; a rewrite alone is not proof.
-This template follows Vercel's [external rewrites](https://vercel.com/docs/routing/rewrites)
-and [Vite SPA routing](https://vercel.com/docs/frameworks/frontend/vite) guidance.
+The API/avatar rewrites proxy backend calls. The final catch-all is required for
+direct refreshes of client routes such as `/switch-persona`; without it Vercel
+returns its own 404 before React can restore the auth session and route.
 
 ### Vite Configuration
 
 ```typescript
 // client/vite.config.ts
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      '/api': 'http://localhost:3001', // Dev only
+      '/api': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+      },
     },
   },
 });
@@ -222,18 +299,36 @@ export default defineConfig({
 
 In production, Vercel's rewrite rule handles the proxy. In development, Vite's proxy forwards `/api` to the local Express server.
 
+Set `VITE_GOOGLE_CLIENT_ID` in Vercel for Production (and Preview only when its
+origin is registered in Google Cloud). Changing it requires a new client build.
+
+### Feature flags (server env, no client rebuild)
+
+Phase-2 features (`server/src/features/flags.ts`) are off unless enabled:
+`FEATURES=memory,recap` (everyone), `FEATURE_PERCENT_MEMORY=20` (stable 20%
+cohort), `FEATURE_USERS_MEMORY=<userId>,...` (dogfood). `FEATURES_OFF=memory`
+turns one off for everyone and wins over the rest. Flags are computed per
+request and sent to the client in `user.features`; restart the API after
+changing them.
+
+Optional, also build-time: `VITE_STT_SILENCE_MS` (default 1600) and
+`VITE_STT_SILENCE_UNFINISHED_MS` (default 2400) set how long a pause ends a
+voice turn. Real browser logs show every turn waiting out the full window, so
+it is a fixed floor on voice latency; a shorter one answers sooner but cuts
+off more thinking pauses. Try it on a Preview build before Production.
+
 ## MongoDB Atlas Setup
 
 ### Cluster Configuration
 
 1. Create an M0 (free) cluster (or run MongoDB locally for development)
 2. No Atlas Vector Search index is needed — the app does not use vector search
-3. History is retained until soft deletion; the schema no longer declares an
-   expiry index. For an older database, back up first and run the existing
-   `server/src/scripts/migrate-multiconvo.ts` migration against the intended
-   database. Deploying the schema does not drop an existing MongoDB TTL index.
-   Inspect indexes and lifecycle fields before accepting the release. Monitor
-   storage growth; permanent history is no longer bounded by a 48-hour expiry.
+3. Run the existing multi-conversation migration once so the former
+   `expiresAt_1` TTL index cannot delete history:
+   `cd server && npx tsx src/scripts/migrate-multiconvo.ts`
+4. Run the idempotent authentication migration on each environment after the
+   code deploy: `npm run migrate:auth -w server`. It backfills provider arrays,
+   rejects credential-less users, and creates the partial unique Google-subject index.
 
 ### Connection String
 
@@ -257,32 +352,37 @@ design that needed them was removed. Do not provision Redis for this phase.
 The server uses `helmet()` for production security headers:
 
 ```typescript
-app.use(helmet({
-  contentSecurityPolicy: {
-    directives: {
-      defaultSrc: ["'self'"],
-      // LLM calls are made server-side, so the browser only connects to its own origin.
-      connectSrc: ["'self'"],
-      imgSrc: ["'self'", "data:", "blob:"],
-      // Voice replies play audio fetched from /api/tts via blob: URLs.
-      mediaSrc: ["'self'", "blob:"],
-      scriptSrc: ["'self'"],
-      styleSrc: ["'self'", "'unsafe-inline'"],
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        connectSrc: ["'self'", 'https://accounts.google.com/gsi/'],
+        frameSrc: ["'self'", 'https://accounts.google.com/gsi/'],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        // Voice replies play audio fetched from /api/tts via blob: URLs.
+        mediaSrc: ["'self'", 'blob:'],
+        scriptSrc: ["'self'", 'https://accounts.google.com/gsi/client'],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://accounts.google.com/gsi/style'],
+      },
     },
-  },
-  crossOriginEmbedderPolicy: false,
-}));
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+    crossOriginEmbedderPolicy: false,
+  }),
+);
 ```
 
 ### CORS
 
 ```typescript
-app.use(cors({
-  origin: process.env.CLIENT_URL, // https://ai-bestie.vercel.app
-  credentials: true, // Required for cookies
-  methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-  allowedHeaders: ['Content-Type'],
-}));
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL, // https://ai-bestie.vercel.app
+    credentials: true, // Required for cookies
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Content-Type'],
+  }),
+);
 ```
 
 ### JWT Cookie Security
@@ -293,7 +393,7 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 res.cookie('token', jwt, {
   httpOnly: true,
-  secure: isProduction,     // HTTPS only in production
+  secure: isProduction, // HTTPS only in production
   sameSite: isProduction ? 'strict' : 'lax', // CSRF protection
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   path: '/',
@@ -306,9 +406,22 @@ res.cookie('token', jwt, {
 // Auth routes: 5 requests per 10 minutes per IP
 authRateLimiter = rateLimit({ windowMs: 10 * 60 * 1000, max: 5 });
 
-// API routes: 10 requests per 10 seconds per user
-apiRateLimiter = rateLimit({ windowMs: 10 * 1000, max: 10, keyExtractor: req => req.userId });
+// Non-generation API routes: 10 requests per 10 seconds, keyed on userId/IP.
+// The message stream path is skipped here.
+apiRateLimiter = rateLimit({
+  windowMs: 10 * 1000,
+  max: 10,
+  keyGenerator: requestKey,
+  skip: isMessageStream,
+});
+
+// The one authoritative generation limit: 20 messages per minute, keyed on userId/IP.
+chatRateLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, keyGenerator: requestKey });
 ```
+
+Loading, listing, or switching conversation history cannot spend a generation
+allowance. The client also enforces a single in-flight send so one user action
+cannot emit duplicate stream requests.
 
 ## Monitoring
 
@@ -320,22 +433,29 @@ GET /api/health
 Response:
 {
   "status": "ok",
+  "db": "ok" | "down",
   "timestamp": "..."
 }
+
+GET /api/health/ready   → 200 when MongoDB is connected, else 503 ("status": "degraded")
 ```
 
-(The health check is a liveness probe; it does not poll external services.)
+`/api/health` is the liveness probe Render uses (`healthCheckPath`): it stays
+200 so a database blip does not restart the instance or block a deploy. Point
+uptime monitors at `/api/health/ready`, which fails while MongoDB is
+unreachable. The Mongo client gives up server selection after 5s, so requests
+fail fast instead of hanging during an outage.
 
 ### Recommended Monitoring
 
-| Metric | Tool | Alert Threshold |
-|--------|------|----------------|
-| API response time | Render metrics | p99 > 2s |
-| Error rate | Render logs | > 5% |
-| MongoDB connections | Atlas monitoring | > 80% of pool |
-| LLM API errors (Gemini/OpenRouter) | Server logs | > 1% |
-| Free-tier rate-limit (429) frequency | Server logs | Spike detection |
-| Rate limit violations | Server logs | Spike detection |
+| Metric                               | Tool             | Alert Threshold |
+| ------------------------------------ | ---------------- | --------------- |
+| API response time                    | Render metrics   | p99 > 2s        |
+| Error rate                           | Render logs      | > 5%            |
+| MongoDB connections                  | Atlas monitoring | > 80% of pool   |
+| LLM API errors (Gemini/OpenRouter)   | Server logs      | > 1%            |
+| Free-tier rate-limit (429) frequency | Server logs      | Spike detection |
+| Rate limit violations                | Server logs      | Spike detection |
 
 ## CI/CD
 
@@ -388,16 +508,16 @@ jobs:
 
 ## Cost Estimates
 
-This phase is designed to run at **$0**.
+The baseline chat deployment is designed to run at **$0**.
 
-| Service | Monthly Cost |
-|---------|-------------|
-| LLM (Gemini Flash free tier) | Free (~1500 RPD) |
-| LLM (OpenRouter free models, fallback) | Free (per-model RPM/daily caps) |
-| MongoDB (local or Atlas M0) | Free |
-| Render (free web service) | Free (spins down on idle) |
-| Vercel (free tier) | Free |
-| **Total** | **$0/month** |
+| Service                                 | Monthly Cost                    |
+| --------------------------------------- | ------------------------------- |
+| LLM (Gemini Flash free tier)            | Free; account/model quotas vary |
+| LLM (OpenRouter free models, fallback)  | Free (per-model RPM/daily caps) |
+| MongoDB (local or Atlas M0)             | Free                            |
+| Render (free web service)               | Free (spins down on idle)       |
+| Vercel (free tier)                      | Free                            |
+| **Baseline total**                      | **$0/month**                    |
 
 ### Caveats where "free" can silently become paid
 

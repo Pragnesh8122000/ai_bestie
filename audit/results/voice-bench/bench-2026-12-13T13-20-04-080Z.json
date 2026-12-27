@@ -1,0 +1,313 @@
+{
+  "at": "2026-12-13T13:20:04.080Z",
+  "config": {
+    "turns": 12,
+    "modes": [
+      "stream"
+    ],
+    "prebufferMs": 250,
+    "hedgeMs": "default",
+    "fishLatency": "low",
+    "fishModel": "s2.1-pro-free"
+  },
+  "budget": {
+    "gate": "stream",
+    "p50": 1300,
+    "p95": 2200,
+    "pass": true
+  },
+  "summary": {
+    "stream": {
+      "turns": 12,
+      "failed": 0,
+      "llmFirstTokenMs": {
+        "p50": 481,
+        "p95": 788,
+        "n": 12
+      },
+      "firstChunkMs": {
+        "p50": 639,
+        "p95": 876,
+        "n": 12
+      },
+      "firstChunkChars": {
+        "p50": 51,
+        "p95": 80,
+        "n": 12
+      },
+      "ttsFirstByteMs": {
+        "p50": 401,
+        "p95": 608,
+        "n": 12
+      },
+      "ttsDoneMs": {
+        "p50": 1772,
+        "p95": 2710,
+        "n": 12
+      },
+      "firstAudioMs": {
+        "p50": 1022,
+        "p95": 1328,
+        "n": 12
+      },
+      "underrunTotalMsByPrebuffer": {
+        "0": 25,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      },
+      "turnsWithUnderrunByPrebuffer": {
+        "0": 1,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    }
+  },
+  "turns": [
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "llmFirstTokenMs": 621,
+      "firstChunkMs": 701,
+      "firstChunkChars": 35,
+      "ttsFirstByteMs": 485,
+      "ttsDoneMs": 1334,
+      "firstAudioMs": 1194,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "llmFirstTokenMs": 650,
+      "firstChunkMs": 708,
+      "firstChunkChars": 19,
+      "ttsFirstByteMs": 400,
+      "ttsDoneMs": 1135,
+      "firstAudioMs": 1113,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "llmFirstTokenMs": 788,
+      "firstChunkMs": 876,
+      "firstChunkChars": 78,
+      "ttsFirstByteMs": 445,
+      "ttsDoneMs": 2377,
+      "firstAudioMs": 1328,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "llmFirstTokenMs": 451,
+      "firstChunkMs": 519,
+      "firstChunkChars": 21,
+      "ttsFirstByteMs": 392,
+      "ttsDoneMs": 933,
+      "firstAudioMs": 914,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "llmFirstTokenMs": 588,
+      "firstChunkMs": 682,
+      "firstChunkChars": 66,
+      "ttsFirstByteMs": 394,
+      "ttsDoneMs": 2122,
+      "firstAudioMs": 1079,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "llmFirstTokenMs": 475,
+      "firstChunkMs": 528,
+      "firstChunkChars": 51,
+      "ttsFirstByteMs": 381,
+      "ttsDoneMs": 1772,
+      "firstAudioMs": 1022,
+      "underrunMs": {
+        "0": 25,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "llmFirstTokenMs": 657,
+      "firstChunkMs": 731,
+      "firstChunkChars": 59,
+      "ttsFirstByteMs": 534,
+      "ttsDoneMs": 2237,
+      "firstAudioMs": 1267,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "llmFirstTokenMs": 481,
+      "firstChunkMs": 642,
+      "firstChunkChars": 80,
+      "ttsFirstByteMs": 367,
+      "ttsDoneMs": 2499,
+      "firstAudioMs": 1019,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "llmFirstTokenMs": 558,
+      "firstChunkMs": 639,
+      "firstChunkChars": 57,
+      "ttsFirstByteMs": 608,
+      "ttsDoneMs": 2070,
+      "firstAudioMs": 1247,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "llmFirstTokenMs": 460,
+      "firstChunkMs": 518,
+      "firstChunkChars": 75,
+      "ttsFirstByteMs": 442,
+      "ttsDoneMs": 2710,
+      "firstAudioMs": 967,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "llmFirstTokenMs": 441,
+      "firstChunkMs": 510,
+      "firstChunkChars": 42,
+      "ttsFirstByteMs": 439,
+      "ttsDoneMs": 1318,
+      "firstAudioMs": 952,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    },
+    {
+      "mode": "stream",
+      "ok": true,
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "llmFirstTokenMs": 470,
+      "firstChunkMs": 549,
+      "firstChunkChars": 29,
+      "ttsFirstByteMs": 401,
+      "ttsDoneMs": 1597,
+      "firstAudioMs": 955,
+      "underrunMs": {
+        "0": 0,
+        "100": 0,
+        "200": 0,
+        "250": 0,
+        "400": 0,
+        "600": 0
+      }
+    }
+  ]
+}

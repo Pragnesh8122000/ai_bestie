@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import rateLimit from 'express-rate-limit';
 import { verifyToken } from '../utils/jwt';
+import { isSessionValid } from '../utils/session';
 import { AppError } from '../utils/errors';
 
 // Extend Express Request type to include user
@@ -24,8 +25,16 @@ export const requireAuth = (req: Request, _res: Response, next: NextFunction): v
     return next(new AppError('Invalid or expired token', 401));
   }
 
-  req.userId = decoded.id;
-  next();
+  // Signed is not enough: the user must still exist and the token must not
+  // have been revoked by logout (F-014).
+  isSessionValid(decoded.id, decoded.v).then(
+    (valid) => {
+      if (!valid) return next(new AppError('Session expired. Please sign in again.', 401));
+      req.userId = decoded.id;
+      next();
+    },
+    (err) => next(err),
+  );
 };
 
 export const optionalAuth = (req: Request, _res: Response, next: NextFunction): void => {
@@ -52,33 +61,47 @@ export const authRateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-export const apiRateLimiter = rateLimit({
-  windowMs: 10 * 1000, // 10 seconds
-  max: 10, // 10 requests per 10 seconds per user
-  keyGenerator: (req: Request) => req.userId || req.ip || 'unknown',
-  message: {
-    success: false,
-    message: 'Too many requests. Please slow down.',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+const requestKey = (req: Request): string => req.userId || req.ip || 'unknown';
+
+export const createApiRateLimiter = () =>
+  rateLimit({
+    windowMs: 10 * 1000, // 10 seconds
+    max: 10, // 10 requests per 10 seconds per user
+    keyGenerator: requestKey,
+    // Generation has its own authoritative 20/minute limiter below. Excluding
+    // it here means list/history/persona requests can never consume a message
+    // allowance or make the first generation request fail prematurely.
+    skip: (req: Request) =>
+      req.method === 'POST' &&
+      /^\/conversations\/[^/]+\/(?:messages|greeting)\/stream\/?$/.test(req.path),
+    message: {
+      success: false,
+      message: 'Too many requests. Please slow down.',
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+export const apiRateLimiter = createApiRateLimiter();
 
 // Stricter limiter for the LLM streaming chat endpoint. Each request fans out
 // to (potentially several) upstream LLM calls against free-tier quotas, so a
 // single user hammering it can exhaust the shared Gemini/OpenRouter budget.
 // Keyed on the authenticated userId so one logged-in user can't burn it.
-export const chatRateLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
-  max: 20, // 20 messages per minute per user
-  keyGenerator: (req: Request) => req.userId || req.ip || 'unknown',
-  message: {
-    success: false,
-    message: 'Too many messages. Please slow down.',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+export const createChatRateLimiter = () =>
+  rateLimit({
+    windowMs: 60 * 1000, // 1 minute
+    max: 20, // 20 messages per minute per user
+    keyGenerator: requestKey,
+    message: {
+      success: false,
+      message: 'Too many messages. Please slow down.',
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
+export const chatRateLimiter = createChatRateLimiter();
 
 // Limiter for the TTS endpoint. A single voice reply is 3–8 sentences, each
 // its own request, so this is intentionally generous; the in-service synthesis
@@ -87,11 +110,21 @@ export const chatRateLimiter = rateLimit({
 export const ttsRateLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minute
   max: 100, // 100 TTS chunks per minute per user
-  keyGenerator: (req: Request) => req.userId || req.ip || 'unknown',
+  keyGenerator: requestKey,
   message: {
     success: false,
     message: 'Too many voice requests. Please slow down.',
   },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Browser-side voice timings: a handful of small posts per spoken turn.
+export const metricsRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  keyGenerator: requestKey,
+  message: { success: false, message: 'Too many metrics reports.' },
   standardHeaders: true,
   legacyHeaders: false,
 });

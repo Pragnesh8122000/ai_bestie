@@ -1,12 +1,17 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { lazy, Suspense, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useAuthStore } from './stores/authStore';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-const ChatPage = lazy(() => import('./pages/ChatPage'));
+import ChatPage from './pages/ChatPage';
+import GuestChatPage from './pages/GuestChatPage';
+import SwitchPersonaPage from './pages/SwitchPersonaPage';
+import MemoriesPage from './pages/MemoriesPage';
+import { useFeature } from './utils/features';
 
 function App() {
-  const { initialize, isAuthenticated, isLoading } = useAuthStore();
+  const { initialize, isAuthenticated, isGuest, isLoading } = useAuthStore();
+  const memoryOn = useFeature('memory');
 
   useEffect(() => {
     initialize();
@@ -26,36 +31,56 @@ function App() {
   }
 
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-ink text-linen-dim">
-          Loading chat…
-        </div>
-      }
-    >
-      <div className="min-h-screen bg-ink">
-        <Routes>
-          {/* Public routes */}
-          <Route
-            path="/login"
-            element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />}
-          />
-          <Route
-            path="/register"
-            element={isAuthenticated ? <Navigate to="/" replace /> : <RegisterPage />}
-          />
+    <div className="min-h-screen bg-ink">
+      <Routes>
+        {/* Public routes */}
+        <Route
+          path="/login"
+          element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />}
+        />
+        <Route
+          path="/register"
+          element={isAuthenticated ? <Navigate to="/" replace /> : <RegisterPage />}
+        />
 
-          {/* Protected routes */}
-          <Route
-            path="/"
-            element={isAuthenticated ? <ChatPage /> : <Navigate to="/login" replace />}
-          />
+        <Route
+          path="/switch-persona"
+          element={isAuthenticated ? <SwitchPersonaPage /> : <Navigate to="/login" replace />}
+        />
+        <Route
+          path="/memories"
+          element={isAuthenticated && memoryOn ? <MemoriesPage /> : <Navigate to="/" replace />}
+        />
+        <Route
+          path="/create-persona"
+          element={
+            isAuthenticated ? (
+              <Navigate to="/switch-persona" replace />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
 
-          {/* Fallback */}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </div>
-    </Suspense>
+        {/* Signed-in users get the full chat experience; guests get a
+            read-only preview; everyone else is sent to sign in. */}
+        <Route
+          path="/"
+          element={
+            isAuthenticated ? (
+              <ChatPage />
+            ) : isGuest ? (
+              <GuestChatPage />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
+
+        {/* Fallback */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </div>
   );
 }
 

@@ -2,7 +2,7 @@ import { useState, FormEvent, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useChatStore } from '../stores/chatStore';
 import { usePersonaStore } from '../stores/personaStore';
-import { listenOnce, isSTTSupported, stopSpeaking } from '../utils/speech';
+import { listenOnce, isSTTSupported, stopSpeaking, type ListenSession } from '../utils/speech';
 
 export default function ChatInput() {
   const [message, setMessage] = useState('');
@@ -15,24 +15,13 @@ export default function ChatInput() {
   const isBusy = isStreaming || isLoadingConversation || !activeConversation;
   const { personas } = usePersonaStore();
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const recordingController = useRef<AbortController | null>(null);
   const sttSupported = isSTTSupported();
   const bestieName =
     personas.find((p) => p.id === activeConversation?.personaId)?.name || 'your bestie';
-
-  useEffect(() => {
-    setMessage('');
-    setInterim('');
-    setMicError(null);
-    setIsRecording(false);
-    return () => {
-      recordingController.current?.abort();
-      recordingController.current = null;
-      if (useChatStore.getState().avatarState === 'listening') {
-        useChatStore.setState({ avatarState: 'idle' });
-      }
-    };
-  }, [activeConversation?.id]);
+  // Tracks the in-flight recognition session so it can be stopped (not just
+  // left running) if the component unmounts mid-listen — otherwise the mic
+  // stays open with no one left to consume its result.
+  const sessionRef = useRef<ListenSession | null>(null);
 
   useEffect(() => {
     if (inputRef.current) {
@@ -40,6 +29,22 @@ export default function ChatInput() {
       inputRef.current.style.height = `${Math.min(inputRef.current.scrollHeight, 120)}px`;
     }
   }, [message]);
+
+  // Dictation belongs to the conversation it started in: switching away (or
+  // unmounting) stops the mic and discards what it heard.
+  useEffect(() => {
+    return () => {
+      const session = sessionRef.current;
+      if (!session) return;
+      sessionRef.current = null;
+      session.stop();
+      setInterim('');
+      setIsRecording(false);
+      if (useChatStore.getState().avatarState === 'listening') {
+        useChatStore.setState({ avatarState: 'idle' });
+      }
+    };
+  }, [activeConversation?.id]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -50,6 +55,7 @@ export default function ChatInput() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    // Enter while an input method is composing picks a word; it must not send.
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleSubmit(e);
@@ -65,24 +71,25 @@ export default function ChatInput() {
     setMicError(null);
     setIsRecording(true);
     useChatStore.setState({ avatarState: 'listening' });
-    const controller = new AbortController();
-    recordingController.current = controller;
+    const session = listenOnce('en-US', (text) => {
+      if (sessionRef.current === session) setInterim(text);
+    });
+    sessionRef.current = session;
     try {
-      const transcript = await listenOnce(
-        'en-US',
-        (text) => {
-          if (!controller.signal.aborted) setInterim(text);
-        },
-        8000,
-        controller.signal,
-      );
-      if (controller.signal.aborted) return;
+      const transcript = await session.promise;
+      if (sessionRef.current !== session) return;
       if (transcript) {
         setMessage((prev) => (prev ? `${prev} ${transcript}` : transcript));
         inputRef.current?.focus();
+      } else {
+        // A resolved empty transcript means the turn ended (silence-commit or
+        // the engine's own end) without ever hearing speech \u2014 no longer a
+        // rejection (see speech.ts's `no-speech` handling), so surface the
+        // same message here instead.
+        setMicError('Didn\u2019t catch that \u2014 try again.');
       }
     } catch (err) {
-      if (controller.signal.aborted) return;
+      if (sessionRef.current !== session) return;
       console.error('Speech recognition failed:', err);
       const code = err instanceof Error ? err.message : '';
       // Brave ships the webkitSpeechRecognition constructor but disables the
@@ -91,18 +98,20 @@ export default function ChatInput() {
       // and Edge use the same backend and work fine; Safari uses its own.
       if (code === 'network') {
         setMicError(
-          'The speech service is unavailable. Check your connection or try Chrome, Edge, or Safari. You can also type.',
+          'This browser blocks voice typing. Try Chrome, Edge or Safari, or type instead.',
         );
       } else if (code === 'not-allowed' || code === 'service-not-allowed') {
         setMicError('Mic access is blocked. Allow microphone access for this site and try again.');
-      } else if (code === 'no-speech') {
-        setMicError('Didn\u2019t catch that \u2014 try again.');
-      } else {
+      } else if (code === 'audio-capture') {
+        setMicError('No microphone found. Connect one and try again.');
+      } else if (code !== 'aborted') {
+        // 'aborted' is a deliberate stop (e.g. unmount), not a failure worth
+        // surfacing to the user.
         setMicError('Voice typing failed. Try again or type instead.');
       }
     } finally {
-      if (recordingController.current === controller) {
-        recordingController.current = null;
+      if (sessionRef.current === session) {
+        sessionRef.current = null;
         setInterim('');
         setIsRecording(false);
         if (useChatStore.getState().avatarState === 'listening') {
@@ -148,17 +157,17 @@ export default function ChatInput() {
                 ? interim || 'Listening…'
                 : `or type to ${bestieName}…`
           }
+          disabled={isBusy}
           aria-label={`Message ${bestieName}`}
-          disabled={isBusy || isRecording}
-          rows={1}
           maxLength={10000}
+          rows={1}
           className="flex-1 resize-none rounded-[20px] border border-line bg-clay/40 px-4 py-3 text-[15px] leading-snug text-linen placeholder-linen-dim/60 transition-colors duration-150 focus:border-ember focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         />
 
         {/* Send — gradient, bold */}
         <motion.button
           type="submit"
-          disabled={!message.trim() || isBusy || isRecording}
+          disabled={!message.trim() || isBusy}
           whileHover={{ scale: 1.05, y: -2 }}
           whileTap={{ scale: 0.95 }}
           className="flex h-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-ember to-ember-soft px-6 font-sans text-sm font-semibold text-ink transition-all duration-150 hover:brightness-105 active:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
@@ -180,7 +189,11 @@ export default function ChatInput() {
         </p>
       )}
       {sttSupported && micError && (
-        <p className="mx-auto mt-2 max-w-2xl px-1 text-center font-sans text-xs text-ember-soft">
+        <p
+          role="alert"
+          aria-live="assertive"
+          className="mx-auto mt-2 max-w-2xl px-1 text-center font-sans text-xs text-ember-soft"
+        >
           {micError}
         </p>
       )}

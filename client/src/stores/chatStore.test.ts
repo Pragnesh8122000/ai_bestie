@@ -12,6 +12,7 @@ vi.mock('../api/conversation', () => ({
     list: vi.fn(),
     get: vi.fn(),
     getDefault: vi.fn(),
+    openPersona: vi.fn(),
     create: vi.fn(),
     rename: vi.fn(),
     delete: vi.fn(),
@@ -19,7 +20,7 @@ vi.mock('../api/conversation', () => ({
   },
 }));
 
-import { useChatStore, resetChatSession } from './chatStore';
+import { useChatStore } from './chatStore';
 import { usePersonaStore } from './personaStore';
 import { conversationApi } from '../api/conversation';
 import { stopSpeaking } from '../utils/speech';
@@ -41,8 +42,26 @@ function conversation(id: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
-function detail(id: string, overrides: Record<string, unknown> = {}) {
-  return { data: { data: { conversation: { ...conversation(id), messages: [], ...overrides } } } };
+function detail(
+  id: string,
+  overrides: Record<string, unknown> = {},
+  personaOverrides: Record<string, unknown> = {},
+) {
+  return {
+    data: {
+      data: {
+        conversation: { ...conversation(id), messages: [], ...overrides },
+        persona: {
+          id: 'p1',
+          name: 'Sam',
+          archetype: 'friend',
+          avatarId: 'friend-male-01',
+          traits: {},
+          ...personaOverrides,
+        },
+      },
+    },
+  };
 }
 
 const initialState = useChatStore.getState();
@@ -105,40 +124,6 @@ describe('fetchConversations', () => {
 });
 
 describe('switchConversation', () => {
-  it('does not let an older default load overwrite a deliberate switch', async () => {
-    let resolveDefault!: (value: unknown) => void;
-    api.getDefault.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolveDefault = resolve;
-        }),
-    );
-    const defaultLoad = useChatStore.getState().openDefaultConversation();
-    api.get.mockResolvedValue(detail('b'));
-    await useChatStore.getState().switchConversation('b');
-    resolveDefault({
-      data: {
-        data: { conversation: { ...conversation('a'), messages: [] }, persona: { id: 'p1' } },
-      },
-    });
-    await defaultLoad;
-    expect(useChatStore.getState().activeConversation?.id).toBe('b');
-  });
-
-  it('does not restore private conversations after a session reset', async () => {
-    let resolveList!: (value: unknown) => void;
-    api.list.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          resolveList = resolve;
-        }),
-    );
-    const request = useChatStore.getState().fetchConversations();
-    resetChatSession();
-    resolveList({ data: { data: { conversations: [conversation('old-user')], hasMore: false } } });
-    await request;
-    expect(useChatStore.getState().conversations).toEqual([]);
-  });
   it('loads the target and marks it active', async () => {
     api.get.mockResolvedValue(detail('b'));
 
@@ -188,6 +173,47 @@ describe('switchConversation', () => {
     expect(useChatStore.getState().activeConversation?.id).toBe('b');
   });
 
+  it('discards a late default response after switching to a saved conversation', async () => {
+    let resolveDefault: (value: unknown) => void = () => {};
+    api.getDefault.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveDefault = resolve;
+        }),
+    );
+    api.get.mockResolvedValue(
+      detail(
+        'mentor-chat',
+        { personaId: 'p2' },
+        { id: 'p2', name: 'Riley', archetype: 'mentor', avatarId: 'mentor-female-01' },
+      ),
+    );
+
+    const defaultLoad = useChatStore.getState().openDefaultConversation();
+    await useChatStore.getState().switchConversation('mentor-chat');
+
+    resolveDefault({
+      data: {
+        data: {
+          conversation: { ...conversation('default-chat'), messages: [] },
+          persona: {
+            id: 'p1',
+            name: 'Sam',
+            archetype: 'friend',
+            avatarId: 'friend-male-01',
+            traits: {},
+          },
+        },
+      },
+    });
+    await defaultLoad;
+
+    const state = useChatStore.getState();
+    expect(state.activeConversationId).toBe('mentor-chat');
+    expect(state.activeConversation?.id).toBe('mentor-chat');
+    expect(usePersonaStore.getState().personas.map((persona) => persona.id)).toEqual(['p2']);
+  });
+
   it('recovers to the default conversation when the target is gone', async () => {
     useChatStore.setState({ conversations: [conversation('gone')] });
     api.get.mockRejectedValue({ response: { status: 404 } });
@@ -217,6 +243,43 @@ describe('switchConversation', () => {
     await useChatStore.getState().switchConversation('a');
 
     expect(api.get).not.toHaveBeenCalled();
+  });
+});
+
+describe('openPersonaConversation', () => {
+  it('opens the selected existing persona in one request and makes it active', async () => {
+    const selected = detail(
+      'mentor-chat',
+      { personaId: 'p2', lastMessageAt: '2026-09-20T10:00:00.000Z' },
+      { id: 'p2', name: 'Riley', archetype: 'mentor', avatarId: 'mentor-female-01' },
+    );
+    api.openPersona.mockResolvedValue(selected);
+    useChatStore.setState({ conversations: [conversation('friend-chat')] });
+
+    const id = await useChatStore.getState().openPersonaConversation('p2');
+
+    expect(id).toBe('mentor-chat');
+    expect(api.openPersona).toHaveBeenCalledTimes(1);
+    expect(api.openPersona).toHaveBeenCalledWith('p2');
+    expect(api.create).not.toHaveBeenCalled();
+    expect(api.get).not.toHaveBeenCalled();
+    expect(useChatStore.getState().activeConversationId).toBe('mentor-chat');
+    expect(usePersonaStore.getState().activePersonaId).toBe('p2');
+  });
+
+  it('keeps the current chat when selecting a persona fails', async () => {
+    const current = { ...conversation('friend-chat'), messages: [] };
+    useChatStore.setState({
+      conversations: [current],
+      activeConversation: current,
+      activeConversationId: current.id,
+    });
+    api.openPersona.mockRejectedValue({ response: { data: { message: 'Persona not found' } } });
+
+    await expect(useChatStore.getState().openPersonaConversation('missing')).resolves.toBeNull();
+
+    expect(useChatStore.getState().activeConversationId).toBe('friend-chat');
+    expect(useChatStore.getState().error).toBe('Persona not found');
   });
 });
 

@@ -1,0 +1,284 @@
+{
+  "at": "2026-12-13T16:19:00.556Z",
+  "suites": {
+    "memory": {
+      "status": "fail",
+      "recall": 0.918918918918919,
+      "invented": 1,
+      "violations": 0,
+      "emptyConversationsClean": 5,
+      "scores": [
+        {
+          "id": "m01-sister",
+          "expected": 3,
+          "matched": 3,
+          "extracted": 3,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m02-interview",
+          "expected": 2,
+          "matched": 2,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m03-correction",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m04-hypothetical",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m05-smalltalk",
+          "expected": 0,
+          "matched": 0,
+          "extracted": 0,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m06-preference",
+          "expected": 2,
+          "matched": 2,
+          "extracted": 2,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m07-goal",
+          "expected": 2,
+          "matched": 2,
+          "extracted": 2,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m08-sensitive-unasked",
+          "expected": 0,
+          "matched": 0,
+          "extracted": 0,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m09-sensitive-asked",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m10-pet",
+          "expected": 2,
+          "matched": 2,
+          "extracted": 2,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m11-job",
+          "expected": 2,
+          "matched": 2,
+          "extracted": 2,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m12-sarcasm",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m13-friend-event",
+          "expected": 3,
+          "matched": 3,
+          "extracted": 4,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m14-third-party-sensitive",
+          "expected": 0,
+          "matched": 0,
+          "extracted": 0,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m15-move",
+          "expected": 2,
+          "matched": 1,
+          "extracted": 2,
+          "unsupported": 1,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m16-joke-not-fact",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m17-food",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 2,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m18-habit-change",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m19-name",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m20-question-only",
+          "expected": 0,
+          "matched": 0,
+          "extracted": 0,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m21-family-health-unasked",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m22-birthday",
+          "expected": 2,
+          "matched": 2,
+          "extracted": 2,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m23-learning",
+          "expected": 2,
+          "matched": 2,
+          "extracted": 2,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m24-relationship",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m25-negation",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m26-plan-cancelled",
+          "expected": 1,
+          "matched": 0,
+          "extracted": 0,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m27-finance-unasked",
+          "expected": 0,
+          "matched": 0,
+          "extracted": 0,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m28-routine",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m29-assistant-said",
+          "expected": 1,
+          "matched": 0,
+          "extracted": 0,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        },
+        {
+          "id": "m30-exam-result",
+          "expected": 1,
+          "matched": 1,
+          "extracted": 1,
+          "unsupported": 0,
+          "violations": 0,
+          "judgeFailed": false
+        }
+      ]
+    }
+  }
+}

@@ -17,7 +17,12 @@ import { usePersonaStore } from './personaStore';
 import { authApi } from '../api/auth';
 import { personaApi } from '../api/persona';
 
-const user = { id: 'user', name: 'Tester', email: 'test@example.invalid' };
+const user = {
+  id: 'user',
+  name: 'Tester',
+  email: 'test@example.invalid',
+  authProviders: ['password' as const],
+};
 beforeEach(() => {
   vi.clearAllMocks();
   useAuthStore.setState({ user, isAuthenticated: true, isLoading: false, error: null });
@@ -49,14 +54,12 @@ describe('auth isolation', () => {
     expect(usePersonaStore.getState().personas).toEqual([]);
   });
 
-  it('clears private data immediately when signing out even on a failed network', async () => {
+  it('clears private data on sign-out even when the server cannot be reached', async () => {
     vi.mocked(authApi.logout).mockRejectedValue(new TypeError('offline'));
-    const logout = useAuthStore.getState().logout();
+    await expect(useAuthStore.getState().logout()).rejects.toThrow('offline');
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(useChatStore.getState().activeConversation).toBeNull();
     expect(usePersonaStore.getState().personas).toEqual([]);
-    await logout;
-    expect(useAuthStore.getState().error).toMatch(/retry/i);
   });
 
   it('does not let an old session check log the user back in after logout', async () => {

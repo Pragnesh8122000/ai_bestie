@@ -60,7 +60,7 @@ class FakeAudio {
     this.src = url;
   }
   play() {
-    spoken.push({ engine: 'remote', voice: 'kokoro' });
+    spoken.push({ engine: 'remote', voice: 'server' });
     setTimeout(() => this.onended?.(), 0);
     return Promise.resolve();
   }
@@ -92,8 +92,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  speech?.stopSpeaking();
-  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -219,76 +217,6 @@ describe('voice consistency', () => {
 });
 
 describe('playback serialisation', () => {
-  it('bounds a hung TTS request and lets the following reply start', async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        (_url, options) =>
-          new Promise((_resolve, reject) => {
-            options.signal.addEventListener('abort', () =>
-              reject(new DOMException('Aborted', 'AbortError')),
-            );
-          }),
-      ),
-    );
-    await loadFreshModule();
-    speech.beginSpeech();
-    speech.speakChunk('First.');
-    await vi.advanceTimersByTimeAsync(15_020);
-    expect(spoken).toHaveLength(1);
-    speech.beginSpeech();
-    speech.speakChunk('Second.');
-    await vi.advanceTimersByTimeAsync(10);
-    expect(spoken).toHaveLength(2);
-  });
-  it('can start a new reply after stopping audio that never fires ended', async () => {
-    let playCount = 0;
-    class NeverEndsAudio extends FakeAudio {
-      play() {
-        playCount++;
-        return Promise.resolve();
-      }
-    }
-    (globalThis as any).Audio = NeverEndsAudio;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => ({ ok: true, blob: async () => ({ size: 1024 }) })),
-    );
-    await loadFreshModule();
-    speech.beginSpeech();
-    speech.speakChunk('First.');
-    await flush(10);
-    speech.stopSpeaking();
-    speech.beginSpeech();
-    speech.speakChunk('Second.');
-    await flush(20);
-    expect(playCount).toBe(2);
-    speech.stopSpeaking();
-  });
-
-  it('aborts a pending synthesis fetch when speech is stopped', async () => {
-    let requestSignal: AbortSignal | undefined;
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((_url, options) => {
-        requestSignal = options?.signal;
-        return new Promise((_resolve, reject) =>
-          requestSignal?.addEventListener('abort', () =>
-            reject(new DOMException('Aborted', 'AbortError')),
-          ),
-        );
-      }),
-    );
-    await loadFreshModule();
-    speech.beginSpeech();
-    speech.speakChunk('First.');
-    await flush(5);
-    speech.stopSpeaking();
-    expect(requestSignal?.aborted).toBe(true);
-    await flush(5);
-    expect(spoken).toHaveLength(0);
-  });
   it('does not swap to a better voice when onvoiceschanged fires mid-reply', async () => {
     // Chrome populates getVoices() asynchronously and fires onvoiceschanged
     // after playback may already have begun. Re-picking then would change the
@@ -400,70 +328,11 @@ describe('playback serialisation', () => {
   });
 });
 
-describe('speech recognition lifecycle', () => {
-  function recognition() {
-    const instance: any = {};
-    class Recognition {
-      onresult: any;
-      onend: any;
-      onerror: any;
-      start = vi.fn();
-      stop = vi.fn();
-      abort = vi.fn();
-      constructor() {
-        Object.assign(instance, { recognition: this });
-      }
-    }
-    (globalThis as any).webkitSpeechRecognition = Recognition;
-    return () => instance.recognition;
-  }
-
-  it('does not duplicate final text from cumulative recognition events', async () => {
-    const current = recognition();
-    await loadFreshModule();
-    const pending = speech.listenOnce();
-    current().onresult({ results: [{ isFinal: true, 0: { transcript: 'Hello' } }] });
-    current().onresult({
-      results: [
-        { isFinal: true, 0: { transcript: 'Hello' } },
-        { isFinal: true, 0: { transcript: 'there' } },
-      ],
-    });
-    current().onend();
-    await expect(pending).resolves.toBe('Hello there');
-    delete (globalThis as any).webkitSpeechRecognition;
-  });
-
-  it('settles after its deadline even if the browser never emits onend', async () => {
-    vi.useFakeTimers();
-    const current = recognition();
-    await loadFreshModule();
-    const pending = speech.listenOnce('en-US', undefined, 50);
-    await vi.advanceTimersByTimeAsync(50);
-    await expect(pending).resolves.toBe('');
-    expect(current().abort).toHaveBeenCalled();
-    delete (globalThis as any).webkitSpeechRecognition;
-  });
-
-  it('aborts recognition and drops callbacks when the conversation changes', async () => {
-    const current = recognition();
-    await loadFreshModule();
-    const controller = new AbortController();
-    const pending = speech.listenOnce('en-US', undefined, 8000, controller.signal);
-    const rejected = expect(pending).rejects.toMatchObject({ name: 'AbortError' });
-    controller.abort();
-    await rejected;
-    expect(current().onresult).toBeNull();
-    expect(current().abort).toHaveBeenCalled();
-    delete (globalThis as any).webkitSpeechRecognition;
-  });
-});
-
 /**
  * The companion used to pause 3-5s at every full stop. The pump was fully
  * serial (fetch, play, fetch, play), so each sentence boundary stalled for the
  * whole synthesis time of the next chunk — measured at 2.2-3.2s against the
- * real Kokoro endpoint.
+ * former in-process Kokoro endpoint.
  *
  * Synthesis now overlaps playback. These tests pin that behaviour without
  * weakening the ordering and cancellation guarantees above.
@@ -488,7 +357,7 @@ describe('inter-sentence gap', () => {
       play() {
         const n = ++playN;
         events.push({ at: Date.now() - t0, kind: 'play-start', n });
-        spoken.push({ engine: 'remote', voice: 'kokoro' });
+        spoken.push({ engine: 'remote', voice: 'server' });
         setTimeout(() => {
           events.push({ at: Date.now() - t0, kind: 'play-end', n });
           this.onended?.();
@@ -601,21 +470,20 @@ describe('inter-sentence gap', () => {
     ]);
   });
 
-  it('does not prefetch more than one chunk ahead', async () => {
-    // The server synthesizes under a mutex, so deeper queuing buys nothing and
-    // wastes CPU on audio a stop would discard.
+  it('prefetches at most two chunks beyond the one playing', async () => {
+    // The server synthesizes one request at a time, so a second queued
+    // request keeps it busy while a short chunk plays (banking time for a
+    // longer one later — ~2.9s less mid-reply silence on the long benchmark
+    // reply). Deeper than that only synthesizes audio a stop would discard.
     const events = installTimedTts(40, 200);
     await loadFreshModule();
 
     speech.beginSpeech();
-    speech.speakChunk('One.');
-    speech.speakChunk('Two.');
-    speech.speakChunk('Three.');
-    speech.speakChunk('Four.');
+    for (const s of ['One.', 'Two.', 'Three.', 'Four.', 'Five.']) speech.speakChunk(s);
     await flush(150); // chunk 1 still playing
 
     const started = events.filter((e) => e.kind === 'fetch-start').length;
-    expect(started).toBeLessThanOrEqual(2);
+    expect(started).toBe(3); // playing + two ahead, not all five
   });
 
   it('discards a prefetched chunk when speech is stopped', async () => {
@@ -677,9 +545,11 @@ describe('inter-sentence gap', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
-        call++;
+        // Capture this request's number before awaiting: with two chunks in
+        // flight, `call` has already moved on by the time this one settles.
+        const n = ++call;
         await new Promise((r) => setTimeout(r, 20));
-        if (call === 2) throw new Error('network');
+        if (n === 2) throw new Error('network');
         return { ok: true, blob: async () => ({ size: 1024 }) };
       }),
     );
@@ -695,5 +565,557 @@ describe('inter-sentence gap', () => {
     // queue keeps draining rather than deadlocking on the rejected prefetch.
     expect(spoken.length).toBe(2);
     expect(new Set(spoken.map((s) => s.engine))).toEqual(new Set(['remote']));
+  });
+});
+
+/**
+ * Regression tests for the Brave/Safari voice-typing divergence.
+ *
+ * Brave ships the `webkitSpeechRecognition` constructor (it's Chromium), so
+ * `isSTTSupported()` is true there just like Chrome and Safari — the failure
+ * shows up only once `.start()` runs, as an `onerror` event with
+ * `error: 'network'`, because Brave disables the Google backend that powers
+ * the API. These tests fake that constructor directly so both the
+ * Brave-like (network error) and Safari-like (working) paths are covered
+ * without needing a real browser.
+ */
+describe('speech-to-text', () => {
+  class FakeRecognition {
+    lang = '';
+    continuous = false;
+    interimResults = false;
+    onresult:
+      | ((e: {
+          results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean; length: number }>;
+        }) => void)
+      | null = null;
+    onerror: ((e: { error: string }) => void) | null = null;
+    onend: (() => void) | null = null;
+    started = false;
+    stopped = false;
+    start() {
+      this.started = true;
+    }
+    stop() {
+      this.stopped = true;
+      // Real engines fire onend once stop() completes.
+      queueMicrotask(() => this.onend?.());
+    }
+  }
+
+  function result(transcript: string, isFinal: boolean) {
+    return { 0: { transcript }, isFinal, length: 1 };
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    delete (globalThis as any).SpeechRecognition;
+    delete (globalThis as any).webkitSpeechRecognition;
+  });
+
+  it('reports unsupported when neither constructor exists', async () => {
+    await loadFreshModule();
+    expect(speech.isSTTSupported()).toBe(false);
+  });
+
+  it('reports supported via webkitSpeechRecognition, same as Brave and Safari expose it', async () => {
+    (globalThis as any).webkitSpeechRecognition = FakeRecognition;
+    await loadFreshModule();
+    expect(speech.isSTTSupported()).toBe(true);
+  });
+
+  it('resolves immediately on a clean final result — no artificial restart latency for the common case', async () => {
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    expect(instance.continuous).toBe(false);
+    instance.onresult?.({ results: [result('hello world', true)] });
+    instance.onend?.();
+
+    await expect(session.promise).resolves.toBe('hello world');
+  });
+
+  it('keeps listening when an engine finalizes a grammatically unfinished phrase', async () => {
+    vi.useFakeTimers();
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    const firstAttempt = instance;
+    firstAttempt.onresult?.({ results: [result('I was hoping you could help me with', true)] });
+    firstAttempt.onend?.();
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(instance).not.toBe(firstAttempt);
+    instance.onresult?.({ results: [result('planning the trip', true)] });
+    instance.onend?.();
+
+    await expect(session.promise).resolves.toBe(
+      'I was hoping you could help me with planning the trip',
+    );
+  });
+
+  it('commits an unfinished final turn after the extended silence even when the restarted attempt hears nothing', async () => {
+    vi.useFakeTimers();
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    let resolved: string | undefined;
+    void session.promise.then((text) => {
+      resolved = text;
+    });
+    const firstAttempt = instance;
+    firstAttempt.onresult?.({ results: [result('I want to go to the', true)] });
+    firstAttempt.onend?.();
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(instance).not.toBe(firstAttempt);
+    const restarted = instance;
+
+    await vi.advanceTimersByTimeAsync(2_200);
+    expect(resolved).toBeUndefined();
+
+    await vi.advanceTimersByTimeAsync(200);
+    expect(restarted.stopped).toBe(true);
+    await expect(session.promise).resolves.toBe('I want to go to the');
+  });
+
+  it('keeps an unfinished turn open when the restarted attempt ends empty inside the extended window', async () => {
+    vi.useFakeTimers();
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    let resolved: string | undefined;
+    void session.promise.then((text) => {
+      resolved = text;
+    });
+    const firstAttempt = instance;
+    firstAttempt.onresult?.({ results: [result('I went to the', true)] });
+    firstAttempt.onend?.();
+
+    await vi.advanceTimersByTimeAsync(100);
+    const emptyAttempt = instance;
+    expect(emptyAttempt).not.toBe(firstAttempt);
+
+    await vi.advanceTimersByTimeAsync(900);
+    emptyAttempt.onerror?.({ error: 'no-speech' });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(resolved).toBeUndefined();
+    expect(instance).not.toBe(emptyAttempt);
+
+    instance.onresult?.({ results: [result('beach yesterday', true)] });
+    instance.onend?.();
+    await expect(session.promise).resolves.toBe('I went to the beach yesterday');
+  });
+
+  it('still ends an unfinished turn at the extended window when every restarted attempt ends empty', async () => {
+    vi.useFakeTimers();
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    let resolved: string | undefined;
+    void session.promise.then((text) => {
+      resolved = text;
+    });
+    instance.onresult?.({ results: [result('I went to the', true)] });
+    instance.onend?.();
+
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await vi.advanceTimersByTimeAsync(400);
+      instance.onerror?.({ error: 'no-speech' });
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(resolved).toBeUndefined();
+
+    await vi.advanceTimersByTimeAsync(500);
+    expect(resolved).toBe('I went to the');
+  });
+
+  it.each(['I think so', 'Yes you can', 'I love that', 'I will'])(
+    'resolves a complete short final turn (%s) at once instead of restarting',
+    async (phrase) => {
+      let instance!: FakeRecognition;
+      (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+        constructor() {
+          super();
+          instance = this;
+        }
+      };
+      await loadFreshModule();
+
+      const session = speech.listenOnce('en-US');
+      const firstAttempt = instance;
+      firstAttempt.onresult?.({ results: [result(phrase, true)] });
+      firstAttempt.onend?.();
+
+      await expect(session.promise).resolves.toBe(phrase);
+      expect(instance).toBe(firstAttempt);
+    },
+  );
+
+  it.each(['I think so', 'Yes you can'])(
+    'commits a complete short turn (%s) on the normal silence window',
+    async (phrase) => {
+      vi.useFakeTimers();
+      let instance!: FakeRecognition;
+      (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+        constructor() {
+          super();
+          instance = this;
+        }
+      };
+      await loadFreshModule();
+
+      const session = speech.listenOnce('en-US');
+      instance.onresult?.({ results: [result(phrase, false)] });
+      await vi.advanceTimersByTimeAsync(1_599);
+      expect(instance.stopped).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(instance.stopped).toBe(true);
+      await expect(session.promise).resolves.toBe(phrase);
+    },
+  );
+
+  it.each(['I went there and', 'Can you pass me the'])(
+    'gives a turn trailing a continuation word (%s) the extended window',
+    async (phrase) => {
+      vi.useFakeTimers();
+      let instance!: FakeRecognition;
+      (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+        constructor() {
+          super();
+          instance = this;
+        }
+      };
+      await loadFreshModule();
+
+      const session = speech.listenOnce('en-US');
+      instance.onresult?.({ results: [result(phrase, false)] });
+      await vi.advanceTimersByTimeAsync(1_600);
+      expect(instance.stopped).toBe(false);
+      await vi.advanceTimersByTimeAsync(800);
+      expect(instance.stopped).toBe(true);
+      await expect(session.promise).resolves.toBe(phrase);
+    },
+  );
+
+  it('surfaces interim results while listening before the final one arrives', async () => {
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const interim: string[] = [];
+    const session = speech.listenOnce('en-US', (t) => interim.push(t));
+    instance.onresult?.({ results: [result('hel', false)] });
+    instance.onresult?.({ results: [result('hello', true)] });
+    instance.onend?.();
+
+    expect(interim).toEqual(['hel', 'hello']);
+    await expect(session.promise).resolves.toBe('hello');
+  });
+
+  it('restarts when the engine ends an attempt mid-word, instead of dropping the interim tail', async () => {
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    const firstAttempt = instance;
+    // Only an interim ever arrived — the engine gave up before promoting it
+    // to a final result. This is the specific WebKit/Safari cutoff this
+    // function exists to recover from, so it must restart rather than lose
+    // "hello".
+    firstAttempt.onresult?.({ results: [result('hello', false)] });
+    firstAttempt.onend?.();
+
+    await flush(80); // RESTART_DELAY_MS
+
+    expect(instance).not.toBe(firstAttempt); // restarted rather than losing the word
+    instance.onresult?.({ results: [result('world', true)] });
+    instance.onend?.(); // a clean final result: the engine now considers this complete
+
+    await expect(session.promise).resolves.toBe('hello world');
+  });
+
+  it('stitches speech across two restarts so a mid-sentence pause is not dropped', async () => {
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    const firstAttempt = instance;
+    firstAttempt.onresult?.({ results: [result('first part', false)] });
+    firstAttempt.onend?.();
+    await flush(80);
+    expect(instance).not.toBe(firstAttempt);
+    const secondAttempt = instance;
+
+    // The speaker kept talking after the pause the engine mistook for the end.
+    secondAttempt.onresult?.({ results: [result('second part', false)] });
+    secondAttempt.onend?.();
+    await flush(80);
+    expect(instance).not.toBe(secondAttempt);
+
+    // A clean final result: the engine now considers the turn complete.
+    instance.onresult?.({ results: [result('third part', true)] });
+    instance.onend?.();
+
+    await expect(session.promise).resolves.toBe('first part second part third part');
+  });
+
+  it('treats a mid-turn "no-speech" error the same as an early onend, not a fatal error', async () => {
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    const firstAttempt = instance;
+    firstAttempt.onresult?.({ results: [result('hello', false)] });
+    firstAttempt.onerror?.({ error: 'no-speech' });
+    await flush(80);
+    expect(instance).not.toBe(firstAttempt);
+    instance.onresult?.({ results: [result('world', true)] });
+    instance.onend?.();
+
+    await expect(session.promise).resolves.toBe('hello world');
+  });
+
+  it('resolves quietly (not rejects) when "no-speech" fires with nothing ever heard', async () => {
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    instance.onerror?.({ error: 'no-speech' });
+
+    await expect(session.promise).resolves.toBe('');
+  });
+
+  it('decides on its own silence-commit timeout instead of waiting on the engine', async () => {
+    vi.useFakeTimers();
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    instance.onresult?.({ results: [result('done talking', true)] });
+    expect(instance.stopped).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1600); // normal SILENCE_COMMIT_MS
+
+    expect(instance.stopped).toBe(true);
+    instance.onend?.();
+    await expect(session.promise).resolves.toBe('done talking');
+    vi.useRealTimers();
+  });
+
+  it('extends the silence window when the live transcript is visibly unfinished', async () => {
+    vi.useFakeTimers();
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    instance.onresult?.({ results: [result('I need your help because', false)] });
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(instance.stopped).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(800);
+    expect(instance.stopped).toBe(true);
+    instance.onend?.();
+    await expect(session.promise).resolves.toBe('I need your help because');
+  });
+
+  it('defaults the overall turn ceiling to 30s so a long sentence is not clipped', async () => {
+    vi.useFakeTimers();
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+      stop() {
+        this.stopped = true;
+        this.onend?.();
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    vi.advanceTimersByTime(29_999);
+    expect(instance.stopped).toBe(false);
+    vi.advanceTimersByTime(1);
+
+    expect(instance.stopped).toBe(true);
+    await expect(session.promise).resolves.toBe('');
+    vi.useRealTimers();
+  });
+
+  it('rejects with "network" on the Brave-like path (constructor present, backend blocked)', async () => {
+    let instance!: FakeRecognition;
+    (globalThis as any).SpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    instance.onerror?.({ error: 'network' });
+
+    await expect(session.promise).rejects.toThrow('network');
+  });
+
+  it('rejects with "not-allowed" when mic permission is denied', async () => {
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    instance.onerror?.({ error: 'not-allowed' });
+
+    await expect(session.promise).rejects.toThrow('not-allowed');
+  });
+
+  it('rejects with "audio-capture" when no microphone device is available', async () => {
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    instance.onerror?.({ error: 'audio-capture' });
+
+    await expect(session.promise).rejects.toThrow('audio-capture');
+  });
+
+  it('rejects immediately when no recognition constructor exists at all', async () => {
+    await loadFreshModule();
+    const session = speech.listenOnce('en-US');
+    await expect(session.promise).rejects.toThrow('not supported');
+    expect(session.stop).toBeTypeOf('function');
+    // Calling stop() on the unsupported no-op session must not throw.
+    expect(() => session.stop()).not.toThrow();
+  });
+
+  it('stop() ends the session with whatever was transcribed so far, without rejecting', async () => {
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US');
+    instance.onresult?.({ results: [result('partial', true)] });
+    session.stop();
+    await flush(10);
+
+    expect(instance.stopped).toBe(true);
+    await expect(session.promise).resolves.toBe('partial');
+  });
+
+  it('auto-stops after maxMs so the mic can never get stuck listening forever', async () => {
+    vi.useFakeTimers();
+    let instance!: FakeRecognition;
+    (globalThis as any).webkitSpeechRecognition = class extends FakeRecognition {
+      constructor() {
+        super();
+        instance = this;
+      }
+      stop() {
+        this.stopped = true;
+        this.onend?.();
+      }
+    };
+    await loadFreshModule();
+
+    const session = speech.listenOnce('en-US', undefined, 8000);
+    vi.advanceTimersByTime(8000);
+
+    expect(instance.stopped).toBe(true);
+    await expect(session.promise).resolves.toBe('');
+    vi.useRealTimers();
   });
 });

@@ -1,0 +1,20 @@
+{
+  "at": "2026-12-13T13:54:44.313Z",
+  "suites": {
+    "memorySelfTest": {
+      "status": "pass",
+      "oracle": {
+        "status": "pass",
+        "recall": 1,
+        "invented": 0,
+        "violations": 0
+      },
+      "sloppy": {
+        "status": "fail",
+        "recall": 0.918918918918919,
+        "invented": 30,
+        "violations": 13
+      }
+    }
+  }
+}

@@ -20,6 +20,21 @@ export interface StreamOptions {
   onToken?: (token: string) => void;
   onEnd?: (fullText: string) => void;
   signal?: AbortSignal;
+  /**
+   * Interactive voice turn: use the voice model list, skip same-model retry
+   * backoff, and hedge slow models (see `streamChatHedged`).
+   */
+  latencyMode?: boolean;
+  /** Called once a model wins, with which one, how many failed, and how many requests were started. */
+  onProvider?: (info: ProviderInfo) => void;
+}
+
+export interface ProviderInfo {
+  provider: string;
+  model: string;
+  failedAttempts: number;
+  /** Upstream requests started for this turn (> failedAttempts + 1 when hedging raced). */
+  attempts?: number;
 }
 
 interface Provider {
@@ -27,15 +42,48 @@ interface Provider {
   url: string;
   apiKey: string;
   models: string[];
-  // Extra request-body fields specific to this provider (merged into the payload).
-  extraBody?: Record<string, unknown>;
+  // Extra request-body fields specific to this provider and model (merged into the payload).
+  extraBody?: (model: string) => Record<string, unknown>;
   // Extra HTTP headers specific to this provider.
   extraHeaders?: Record<string, string>;
 }
 
+type FailureKind =
+  | 'rate-limit'
+  | 'overloaded'
+  | 'model-unavailable'
+  | 'auth'
+  | 'network'
+  | 'upstream'
+  // 200 OK but no token at all (empty or unparseable stream): a silent reply.
+  | 'empty'
+  // Voice only: no first token before the per-attempt deadline.
+  | 'timeout';
+
+interface AttemptFailure {
+  provider: string;
+  model: string;
+  status: number;
+  kind: FailureKind;
+}
+
+export class LlmProviderError extends Error {
+  readonly code: 'LLM_BUSY' | 'LLM_CONFIGURATION' | 'LLM_UNAVAILABLE';
+  readonly internalSummary: string;
+
+  constructor(
+    code: 'LLM_BUSY' | 'LLM_CONFIGURATION' | 'LLM_UNAVAILABLE',
+    message: string,
+    internalSummary: string,
+  ) {
+    super(message);
+    this.name = 'LlmProviderError';
+    this.code = code;
+    this.internalSummary = internalSummary;
+  }
+}
+
 const RETRIES_PER_MODEL = 2;
-const CONNECTION_TIMEOUT_MS = 5_000;
-const FIRST_TOKEN_TIMEOUT_MS = 5_000;
 // In-process rate-limit cooldown (free, no shared state). Maps a
 // "provider/model" key to the epoch-ms when it may be retried. Lets us skip
 // models the provider just told us to back off from, instead of burning more
@@ -46,43 +94,47 @@ const MAX_COOLDOWN_MS = 5 * 60_000;
 
 const sleep = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(new DOMException('Aborted', 'AbortError'));
-      return;
-    }
-    const abort = () => {
-      clearTimeout(t);
-      reject(new DOMException('Aborted', 'AbortError'));
-    };
-    const t = setTimeout(() => {
-      signal?.removeEventListener('abort', abort);
-      resolve();
-    }, ms);
-    signal?.addEventListener('abort', abort, { once: true });
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(t);
+        reject(new DOMException('Aborted', 'AbortError'));
+      },
+      { once: true },
+    );
   });
 
-function buildProviders(): Provider[] {
+// Gemini Flash models "think" by default, delaying the first visible token;
+// "none" turns that off. Flash-Lite models reject "none" with a 400 but
+// accept "minimal" (verified 2026-10).
+export function geminiReasoningEffort(model: string): 'none' | 'minimal' {
+  return /lite/i.test(model) ? 'minimal' : 'none';
+}
+
+function buildProviders(voice = false): Provider[] {
   const providers: Provider[] = [];
 
   if (config.llm.geminiApiKey) {
     providers.push({
       name: 'gemini',
-      url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+      url: `${config.llm.geminiBaseUrl}/chat/completions`,
       apiKey: config.llm.geminiApiKey,
-      models: [...new Set([config.llm.geminiModel, ...config.llm.geminiFallbackModels])],
-      // Gemini 2.5/Flash are "thinking" models — without this they spend the token
-      // budget on internal reasoning and the first visible token is delayed. "none"
-      // gives direct, fast replies (ideal for simple chat).
-      extraBody: { reasoning_effort: 'none' },
+      models: uniqueModels(
+        voice
+          ? config.llm.geminiVoiceModels
+          : [config.llm.geminiModel, ...config.llm.geminiFallbackModels],
+      ),
+      extraBody: (model) => ({ reasoning_effort: geminiReasoningEffort(model) }),
     });
   }
 
   if (config.llm.openrouterApiKey) {
     providers.push({
       name: 'openrouter',
-      url: 'https://openrouter.ai/api/v1/chat/completions',
+      url: `${config.llm.openrouterBaseUrl}/chat/completions`,
       apiKey: config.llm.openrouterApiKey,
-      models: [...new Set([config.llm.openrouterModel, ...config.llm.openrouterFallbackModels])],
+      models: uniqueModels([config.llm.openrouterModel, ...config.llm.openrouterFallbackModels]),
       // OpenRouter requests attribution headers for free-model routing/ranking.
       extraHeaders: {
         'HTTP-Referer': config.client.url,
@@ -94,6 +146,85 @@ function buildProviders(): Provider[] {
   return providers;
 }
 
+function uniqueModels(models: readonly string[]): string[] {
+  return [...new Set(models.map((model) => model.trim()).filter(Boolean))];
+}
+
+function classifyFailure(status: number, body: string): FailureKind {
+  if (status === 401 || status === 403) return 'auth';
+  if (status === 429) return 'rate-limit';
+  if (status === 404 || status === 400 || status === 422) return 'model-unavailable';
+  if (status === 0) return 'network';
+
+  const normalized = body.toLowerCase();
+  if (
+    status === 503 ||
+    normalized.includes('overload') ||
+    normalized.includes('high demand') ||
+    normalized.includes('no endpoints found')
+  ) {
+    return 'overloaded';
+  }
+  return 'upstream';
+}
+
+function retryAfterMs(response: Response): number {
+  const value = response.headers.get('retry-after');
+  if (!value) return DEFAULT_COOLDOWN_MS;
+
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) {
+    return Math.min(Math.max(seconds, 5), MAX_COOLDOWN_MS / 1000) * 1000;
+  }
+
+  const date = Date.parse(value);
+  if (Number.isNaN(date)) return DEFAULT_COOLDOWN_MS;
+  return Math.min(Math.max(date - Date.now(), 5_000), MAX_COOLDOWN_MS);
+}
+
+function providerError(failures: AttemptFailure[]): LlmProviderError {
+  const counts = failures.reduce<Record<string, number>>((summary, failure) => {
+    summary[failure.kind] = (summary[failure.kind] ?? 0) + 1;
+    return summary;
+  }, {});
+  const attempts = failures
+    .map(
+      ({ provider, model, status, kind }) => `${provider}/${model}=${status || 'network'}:${kind}`,
+    )
+    .join(', ');
+  const internalSummary = `${Object.entries(counts)
+    .map(([kind, count]) => `${kind}:${count}`)
+    .join(' ')}; attempts: ${attempts}`;
+
+  if (failures.length > 0 && failures.every((failure) => failure.kind === 'auth')) {
+    return new LlmProviderError(
+      'LLM_CONFIGURATION',
+      'AI service configuration needs attention. Please contact the app owner.',
+      internalSummary,
+    );
+  }
+  if (
+    failures.length > 0 &&
+    failures.every(
+      (failure) =>
+        failure.kind === 'rate-limit' ||
+        failure.kind === 'overloaded' ||
+        failure.kind === 'timeout',
+    )
+  ) {
+    return new LlmProviderError(
+      'LLM_BUSY',
+      'AI providers are busy right now. Please try again in a minute.',
+      internalSummary,
+    );
+  }
+  return new LlmProviderError(
+    'LLM_UNAVAILABLE',
+    'AI providers are temporarily unavailable. Please try again shortly.',
+    internalSummary,
+  );
+}
+
 async function openStream(
   url: string,
   apiKey: string,
@@ -102,17 +233,14 @@ async function openStream(
   extraBody?: Record<string, unknown>,
   extraHeaders?: Record<string, string>,
   signal?: AbortSignal,
-): Promise<{ response: Response; ok: boolean; error: string; status: number }> {
+  attempts = RETRIES_PER_MODEL,
+): Promise<{ response: Response | null; ok: boolean; error: string; status: number }> {
   let response: Response | null = null;
   let lastError = '';
   let lastStatus = 0;
 
-  for (let attempt = 0; attempt < RETRIES_PER_MODEL; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-    response = null;
-    const connectionController = new AbortController();
-    const deadline = setTimeout(() => connectionController.abort(), CONNECTION_TIMEOUT_MS);
-    const began = performance.now();
     try {
       response = await fetch(url, {
         method: 'POST',
@@ -122,30 +250,17 @@ async function openStream(
           ...(extraHeaders || {}),
         },
         body: JSON.stringify({ ...payload, ...extraBody, model }),
-        signal: signal
-          ? AbortSignal.any([signal, connectionController.signal])
-          : connectionController.signal,
+        signal,
       });
     } catch (error) {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-      return {
-        response: new Response(null, { status: 503 }),
-        ok: false,
-        error: error instanceof Error ? error.message : 'Network error',
-        status: 503,
-      };
-    } finally {
-      clearTimeout(deadline);
-      if (config.nodeEnv !== 'test')
-        console.info(
-          JSON.stringify({
-            event: 'llm-connect',
-            model,
-            attempt,
-            status: response?.status || 0,
-            durationMs: Math.round(performance.now() - began),
-          }),
-        );
+      lastStatus = 0;
+      lastError = error instanceof Error ? error.message : 'network error';
+      if (attempt === attempts - 1) {
+        return { response: null, ok: false, error: lastError, status: 0 };
+      }
+      await sleep(1000 * (attempt + 1), signal);
+      continue;
     }
 
     if (response.ok && response.body) {
@@ -154,19 +269,18 @@ async function openStream(
 
     lastStatus = response.status;
     lastError = await response.text().catch(() => '');
-    // Enter cooldown immediately for 429s instead of delaying fallback.
-    const retryable = response.status >= 500;
-    if (!retryable || attempt === RETRIES_PER_MODEL - 1) {
-      return { response: response!, ok: false, error: lastError, status: lastStatus };
+    const retryable = response.status === 429 || response.status >= 500;
+    if (!retryable || attempt === attempts - 1) {
+      return { response, ok: false, error: lastError, status: lastStatus };
     }
     try {
       await sleep(1000 * (attempt + 1), signal);
     } catch {
-      throw new DOMException('Aborted', 'AbortError');
+      return { response, ok: false, error: lastError, status: lastStatus };
     }
   }
 
-  return { response: response!, ok: false, error: lastError, status: lastStatus };
+  return { response, ok: false, error: lastError, status: lastStatus };
 }
 
 /**
@@ -174,9 +288,18 @@ async function openStream(
  * Tries Gemini first, then OpenRouter; within each, tries its model list.
  */
 export async function streamChat(options: StreamOptions): Promise<string> {
-  const { systemPrompt, messages, maxTokens = 1024, onToken, onEnd, signal } = options;
+  const {
+    systemPrompt,
+    messages,
+    maxTokens = 1024,
+    onToken,
+    onEnd,
+    signal,
+    latencyMode,
+    onProvider,
+  } = options;
 
-  const providers = buildProviders();
+  const providers = buildProviders(latencyMode);
   if (providers.length === 0) {
     throw new Error(
       'No LLM key set. Add GEMINI_API_KEY (primary) and/or OPENROUTER_API_KEY to /.env or /server/.env',
@@ -189,16 +312,18 @@ export async function streamChat(options: StreamOptions): Promise<string> {
     messages: [{ role: 'system', content: systemPrompt }, ...messages],
   };
 
-  const errors: string[] = [];
-  let rateLimited = 0;
+  if (latencyMode) {
+    return streamChatHedged(providers, payload, options);
+  }
+
+  const failures: AttemptFailure[] = [];
   for (const provider of providers) {
     for (const model of provider.models) {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
       const key = `${provider.name}/${model}`;
       const cooldown = cooldownUntil.get(key);
       if (cooldown && cooldown > Date.now()) {
-        rateLimited++;
-        errors.push(`${key}: cooling down (rate-limited)`);
+        failures.push({ provider: provider.name, model, status: 429, kind: 'rate-limit' });
         continue;
       }
       const { response, ok, error, status } = await openStream(
@@ -206,39 +331,26 @@ export async function streamChat(options: StreamOptions): Promise<string> {
         provider.apiKey,
         model,
         payload,
-        provider.extraBody,
+        provider.extraBody?.(model),
         provider.extraHeaders,
         signal,
       );
-      if (ok) {
-        let outputStarted = false;
-        try {
-          return await consumeStream(
-            response,
-            (token) => {
-              outputStarted = true;
-              onToken?.(token);
-            },
-            onEnd,
-            signal,
-          );
-        } catch (streamError) {
-          if (signal?.aborted || outputStarted) throw streamError;
-          errors.push(`${key}: failed before first token`);
-          continue;
-        }
+      if (ok && response) {
+        onProvider?.({ provider: provider.name, model, failedAttempts: failures.length });
+        // onEnd only for a real answer: an empty one falls through to the next model.
+        const text = await consumeStream(
+          response,
+          onToken,
+          (full) => {
+            if (full.trim()) onEnd?.(full);
+          },
+          signal,
+        );
+        if (text.trim() || signal?.aborted) return text;
+        failures.push({ provider: provider.name, model, status: 200, kind: 'empty' });
+        continue;
       }
-      errors.push(`${key}: ${status} ${error.slice(0, 160)}`);
-      if (status === 429) {
-        rateLimited++;
-        const retryAfter = response.headers.get('retry-after');
-        let ms = DEFAULT_COOLDOWN_MS;
-        if (retryAfter) {
-          const secs = parseInt(retryAfter, 10);
-          if (!Number.isNaN(secs)) ms = Math.min(Math.max(secs, 5), MAX_COOLDOWN_MS / 1000) * 1000;
-        }
-        cooldownUntil.set(key, Date.now() + ms);
-      }
+      failures.push(recordFailure(provider.name, model, status, error, response));
       // Only auth errors are truly provider-wide. A 400/404 is usually
       // model-specific (bad model id / unsupported param) — continue to the
       // next model rather than skipping the rest of this provider's list.
@@ -248,12 +360,190 @@ export async function streamChat(options: StreamOptions): Promise<string> {
     }
   }
 
-  // If every attempt was a rate-limit (or cooldown skip), the shared free-tier
-  // quota is exhausted — surface that distinctly so the caller can tell.
-  if (rateLimited === errors.length && errors.length > 0) {
-    throw new Error(`All LLM providers rate-limited. ${errors.join(' | ')}`);
+  throw providerError(failures);
+}
+
+function recordFailure(
+  provider: string,
+  model: string,
+  status: number,
+  error: string,
+  response: Response | null,
+): AttemptFailure {
+  if (status === 429) {
+    cooldownUntil.set(
+      `${provider}/${model}`,
+      Date.now() + (response ? retryAfterMs(response) : DEFAULT_COOLDOWN_MS),
+    );
   }
-  throw new Error(`All LLM providers failed. ${errors.join(' | ')}`);
+  return { provider, model, status, kind: classifyFailure(status, error) };
+}
+
+// At most this many upstream requests race at once, to spare free-tier quota.
+const MAX_HEDGED_IN_FLIGHT = 2;
+
+/**
+ * Voice-turn variant of the provider chain. Free-tier latency is bursty
+ * (the same model answers in 0.7s or 12s minutes apart), so instead of
+ * waiting on one model we hedge: start the first candidate, and if it has
+ * produced no token after `voiceHedgeDelayMs` (or fails), start the next one
+ * alongside it. The first request to yield a token wins and the others are
+ * aborted. A model with no token after `voiceFirstTokenDeadlineMs` is
+ * aborted only while untried candidates remain, so the last ones still get to
+ * answer when every candidate is slow; an empty completion counts as a failure.
+ */
+function streamChatHedged(
+  providers: Provider[],
+  payload: Record<string, unknown>,
+  { onToken, onEnd, signal, onProvider }: StreamOptions,
+): Promise<string> {
+  const candidates = providers.flatMap((provider) =>
+    provider.models.map((model) => ({ provider, model })),
+  );
+  const failures: AttemptFailure[] = [];
+  const authFailed = new Set<string>();
+  const inFlight = new Set<AbortController>();
+  let started = 0;
+  let next = 0;
+  let winner: AbortController | null = null;
+  let hedgeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  return new Promise<string>((resolve, reject) => {
+    let settled = false;
+    const finish = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hedgeTimer);
+      signal?.removeEventListener('abort', onOuterAbort);
+      fn();
+    };
+    const onOuterAbort = () => {
+      for (const controller of inFlight) controller.abort();
+      // Once a winner is streaming, let it settle the same way the
+      // sequential path does when its stream is aborted.
+      if (!winner) finish(() => reject(new DOMException('Aborted', 'AbortError')));
+    };
+    if (signal?.aborted) return onOuterAbort();
+    signal?.addEventListener('abort', onOuterAbort, { once: true });
+
+    const failIfExhausted = () => {
+      if (!winner && inFlight.size === 0 && next >= candidates.length) {
+        finish(() => reject(providerError(failures)));
+      }
+    };
+
+    const launchNext = () => {
+      clearTimeout(hedgeTimer);
+      if (settled || winner || inFlight.size >= MAX_HEDGED_IN_FLIGHT) return;
+      while (next < candidates.length) {
+        const { provider, model } = candidates[next++];
+        if (authFailed.has(provider.name)) continue;
+        const cooldown = cooldownUntil.get(`${provider.name}/${model}`);
+        if (cooldown && cooldown > Date.now()) {
+          failures.push({ provider: provider.name, model, status: 429, kind: 'rate-limit' });
+          continue;
+        }
+        void attempt(provider, model);
+        if (next < candidates.length) {
+          hedgeTimer = setTimeout(launchNext, config.llm.voiceHedgeDelayMs);
+        }
+        return;
+      }
+      failIfExhausted();
+    };
+
+    const attempt = async (provider: Provider, model: string) => {
+      const controller = new AbortController();
+      inFlight.add(controller);
+      started++;
+      let gotToken = false;
+      let deadlineHit = false;
+      let emptyAnswer = false;
+      // Give up on a model with no first token by the deadline, but only while
+      // another candidate is left to try: the last ones are never cut off.
+      const deadline = setTimeout(() => {
+        if (gotToken || winner || settled || next >= candidates.length) return;
+        deadlineHit = true;
+        controller.abort();
+      }, config.llm.voiceFirstTokenDeadlineMs);
+      const claim = () => {
+        if (winner) return winner === controller;
+        winner = controller;
+        clearTimeout(hedgeTimer);
+        for (const other of inFlight) if (other !== controller) other.abort();
+        onProvider?.({
+          provider: provider.name,
+          model,
+          failedAttempts: failures.length,
+          attempts: started,
+        });
+        return true;
+      };
+
+      try {
+        const { response, ok, error, status } = await openStream(
+          provider.url,
+          provider.apiKey,
+          model,
+          payload,
+          provider.extraBody?.(model),
+          provider.extraHeaders,
+          controller.signal,
+          1,
+        );
+        if (!ok || !response) {
+          clearTimeout(deadline);
+          inFlight.delete(controller);
+          if (winner || settled) return;
+          failures.push(recordFailure(provider.name, model, status, error, response));
+          if (status === 401 || status === 403) authFailed.add(provider.name);
+          launchNext();
+          return;
+        }
+        const text = await consumeStream(
+          response,
+          (token) => {
+            gotToken = true;
+            clearTimeout(deadline);
+            if (claim()) onToken?.(token);
+          },
+          (fullText) => {
+            // No token at all is a silent reply, not an answer: try another model.
+            if (!fullText.trim()) {
+              emptyAnswer = true;
+              return;
+            }
+            if (claim()) onEnd?.(fullText);
+          },
+          controller.signal,
+        );
+        clearTimeout(deadline);
+        inFlight.delete(controller);
+        if (winner === controller) finish(() => resolve(text));
+        else if (emptyAnswer && !winner && !settled) {
+          failures.push({ provider: provider.name, model, status: 200, kind: 'empty' });
+          launchNext();
+          failIfExhausted();
+        }
+      } catch (error) {
+        clearTimeout(deadline);
+        inFlight.delete(controller);
+        if (winner === controller) {
+          finish(() => reject(error));
+        } else if (deadlineHit && !winner && !settled) {
+          failures.push({ provider: provider.name, model, status: 0, kind: 'timeout' });
+          launchNext();
+          failIfExhausted();
+        } else if (!controller.signal.aborted && !winner) {
+          // A stream that broke before its first token is just another failure.
+          failures.push({ provider: provider.name, model, status: 0, kind: 'network' });
+          launchNext();
+        }
+      }
+    };
+
+    launchNext();
+  });
 }
 
 async function consumeStream(
@@ -266,70 +556,73 @@ async function consumeStream(
   const decoder = new TextDecoder();
   let fullText = '';
   let buffer = '';
+  // A reply is whole only if upstream said so (`[DONE]` or a finish_reason).
   let completed = false;
-  let firstTokenTimer: ReturnType<typeof setTimeout>;
-  const firstTokenDeadline = new Promise<never>((_resolve, reject) => {
-    firstTokenTimer = setTimeout(
-      () => reject(new Error('First token timed out')),
-      FIRST_TOKEN_TIMEOUT_MS,
-    );
-  });
+  let upstreamFailed = false;
+
+  const readFrame = (frame: string) => {
+    const line = frame.split('\n').find((l) => l.startsWith('data:'));
+    if (!line) return;
+    const data = line.slice(5).trim();
+    if (!data) return;
+    if (data === '[DONE]') {
+      completed = true;
+      return;
+    }
+
+    try {
+      const json = JSON.parse(data);
+      const finishReason = json.choices?.[0]?.finish_reason;
+      if (json.error || finishReason === 'error') upstreamFailed = true;
+      else if (finishReason) completed = true;
+      const token = json.choices?.[0]?.delta?.content;
+      if (typeof token === 'string' && token.length > 0) {
+        fullText += token;
+        onToken?.(token);
+      }
+    } catch {
+      // Skip unparseable keep-alive/comment frames
+    }
+  };
 
   try {
     while (true) {
-      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-      const { done, value } = await (fullText
-        ? reader.read()
-        : Promise.race([reader.read(), firstTokenDeadline]));
-      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-      if (done) break;
+      if (signal?.aborted) break;
+      const { done, value } = await reader.read();
+      if (done) {
+        // The last frame may arrive without its blank-line terminator.
+        readFrame(buffer + decoder.decode());
+        break;
+      }
 
       buffer += decoder.decode(value, { stream: true });
-      buffer = buffer.replace(/\r\n/g, '\n');
 
       const frames = buffer.split('\n\n');
       buffer = frames.pop() || '';
-
-      for (const frame of frames) {
-        const line = frame.split('\n').find((l) => l.startsWith('data:'));
-        if (!line) continue;
-        const data = line.slice(5).trim();
-        if (!data) continue;
-        if (data === '[DONE]') {
-          completed = true;
-          break;
-        }
-
-        let json;
-        try {
-          json = JSON.parse(data);
-        } catch {
-          throw new Error('Invalid upstream stream data');
-        }
-        if (json.error) throw new Error('Upstream stream error');
-        if (json.choices?.[0]?.finish_reason != null) completed = true;
-        const token = json.choices?.[0]?.delta?.content;
-        if (typeof token === 'string' && token.length > 0) {
-          clearTimeout(firstTokenTimer!);
-          fullText += token;
-          onToken?.(token);
-        }
-      }
-      if (completed) break;
+      frames.forEach(readFrame);
     }
   } finally {
-    clearTimeout(firstTokenTimer!);
     // Release the upstream connection whether we finished, aborted, or errored.
     try {
       await reader.cancel();
     } catch {
       // Already released
     }
-    reader.releaseLock();
   }
 
-  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-  if (!completed || !fullText.trim()) throw new Error('Upstream reply interrupted or empty');
-  onEnd?.(fullText);
+  // Don't emit a partial result for an aborted stream.
+  if (!signal?.aborted) {
+    // Text that was already streamed but never finished must fail visibly, not
+    // be saved as the whole reply. With no text at all the caller treats it as
+    // an empty answer and moves on to the next model.
+    if (fullText && (upstreamFailed || !completed)) {
+      throw new LlmProviderError(
+        'LLM_UNAVAILABLE',
+        'The reply was cut off. Please try again.',
+        'upstream stream ended before completion',
+      );
+    }
+    onEnd?.(fullText);
+  }
   return fullText;
 }
