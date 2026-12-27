@@ -109,7 +109,7 @@ describe('fetchConversations', () => {
 
     await useChatStore.getState().fetchConversations({ append: true });
 
-    expect(api.list).toHaveBeenCalledWith({ before: '2026-08-18T08:00:00.000Z' });
+    expect(api.list).toHaveBeenCalledWith({ before: '2026-08-18T08:00:00.000Z', beforeId: 'b' });
     expect(useChatStore.getState().conversations.map((c) => c.id)).toEqual(['a', 'b', 'c']);
   });
 

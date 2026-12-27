@@ -97,6 +97,42 @@ describe('sendMessage', () => {
     expect(state.conversations[0].messageCount).toBe(2);
   });
 
+  it('fails visibly when the stream ends without a terminal event', async () => {
+    useChatStore.setState({
+      conversations: [conversation('a')],
+      activeConversation: { ...conversation('a'), messages: [] },
+      activeConversationId: 'a',
+    });
+    api.streamMessage.mockResolvedValue(sseResponse([{ type: 'token', content: 'Half a' }]));
+
+    await useChatStore.getState().sendMessage('Hello Sam');
+
+    const state = useChatStore.getState();
+    expect(state.error).toBe('Reply interrupted. Please try again.');
+    expect(state.isStreaming).toBe(false);
+    expect(state.streamingContent).toBe('');
+    expect(state.activeConversation?.messages.map((m) => m.content)).toEqual(['Hello Sam']);
+  });
+
+  it('appends the reply once when `done` is repeated', async () => {
+    useChatStore.setState({
+      conversations: [conversation('a')],
+      activeConversation: { ...conversation('a'), messages: [] },
+      activeConversationId: 'a',
+    });
+    api.streamMessage.mockResolvedValue(
+      sseResponse([
+        { type: 'token', content: 'Hi.' },
+        { type: 'done', messageId: 'm1' },
+        { type: 'done', messageId: 'm1' },
+      ]),
+    );
+
+    await useChatStore.getState().sendMessage('Hello Sam');
+
+    expect(useChatStore.getState().activeConversation?.messages).toHaveLength(2);
+  });
+
   it('forwards voiceMode to the stream request so the server can shorten voice replies', async () => {
     useChatStore.setState({
       conversations: [conversation('a')],

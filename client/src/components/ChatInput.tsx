@@ -30,11 +30,21 @@ export default function ChatInput() {
     }
   }, [message]);
 
+  // Dictation belongs to the conversation it started in: switching away (or
+  // unmounting) stops the mic and discards what it heard.
   useEffect(() => {
     return () => {
-      sessionRef.current?.stop();
+      const session = sessionRef.current;
+      if (!session) return;
+      sessionRef.current = null;
+      session.stop();
+      setInterim('');
+      setIsRecording(false);
+      if (useChatStore.getState().avatarState === 'listening') {
+        useChatStore.setState({ avatarState: 'idle' });
+      }
     };
-  }, []);
+  }, [activeConversation?.id]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -45,7 +55,8 @@ export default function ChatInput() {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    // Enter while an input method is composing picks a word; it must not send.
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleSubmit(e);
     }
@@ -59,10 +70,14 @@ export default function ChatInput() {
     setInterim('');
     setMicError(null);
     setIsRecording(true);
-    const session = listenOnce('en-US', (text) => setInterim(text));
+    useChatStore.setState({ avatarState: 'listening' });
+    const session = listenOnce('en-US', (text) => {
+      if (sessionRef.current === session) setInterim(text);
+    });
     sessionRef.current = session;
     try {
       const transcript = await session.promise;
+      if (sessionRef.current !== session) return;
       if (transcript) {
         setMessage((prev) => (prev ? `${prev} ${transcript}` : transcript));
         inputRef.current?.focus();
@@ -74,6 +89,7 @@ export default function ChatInput() {
         setMicError('Didn\u2019t catch that \u2014 try again.');
       }
     } catch (err) {
+      if (sessionRef.current !== session) return;
       console.error('Speech recognition failed:', err);
       const code = err instanceof Error ? err.message : '';
       // Brave ships the webkitSpeechRecognition constructor but disables the
@@ -94,9 +110,14 @@ export default function ChatInput() {
         setMicError('Voice typing failed. Try again or type instead.');
       }
     } finally {
-      sessionRef.current = null;
-      setInterim('');
-      setIsRecording(false);
+      if (sessionRef.current === session) {
+        sessionRef.current = null;
+        setInterim('');
+        setIsRecording(false);
+        if (useChatStore.getState().avatarState === 'listening') {
+          useChatStore.setState({ avatarState: 'idle' });
+        }
+      }
     }
   };
 
@@ -137,6 +158,8 @@ export default function ChatInput() {
                 : `or type to ${bestieName}…`
           }
           disabled={isBusy}
+          aria-label={`Message ${bestieName}`}
+          maxLength={10000}
           rows={1}
           className="flex-1 resize-none rounded-[20px] border border-line bg-clay/40 px-4 py-3 text-[15px] leading-snug text-linen placeholder-linen-dim/60 transition-colors duration-150 focus:border-ember focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         />

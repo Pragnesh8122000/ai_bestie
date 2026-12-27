@@ -4,6 +4,8 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 export const PREVIEW_MAX_LENGTH = 120;
 
 export interface IMessage {
+  /** Absent on messages stored before ids were kept. */
+  _id?: Types.ObjectId;
   role: 'user' | 'assistant';
   content: string;
   timestamp: Date;
@@ -58,7 +60,6 @@ const messageSchema = new Schema<IMessage>(
       default: 0,
     },
   },
-  { _id: false },
 );
 
 const conversationSchema = new Schema<IConversation>(

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Response } from 'express';
+import { Types } from 'mongoose';
 import { config } from '../config/index';
 import { Conversation, toPreview } from '../models/Conversation';
 import { Persona } from '../models/Persona';
@@ -263,6 +264,8 @@ export async function handleChatStream(
 
     // Persist assistant message atomically. A greeting only lands in a
     // still-empty conversation (the user may have spoken in another tab).
+    // The id sent in `done` is the one the message is stored under.
+    const messageId = new Types.ObjectId();
     if (fullResponse) {
       const endNow = new Date();
       await Conversation.updateOne(
@@ -270,6 +273,7 @@ export async function handleChatStream(
         {
           $push: {
             messages: {
+              _id: messageId,
               role: 'assistant',
               content: fullResponse,
               timestamp: endNow,
@@ -290,7 +294,7 @@ export async function handleChatStream(
 
     // Send done event
     write(`data: ${JSON.stringify({ type: 'state', state: 'idle' })}\n\n`);
-    write(`data: ${JSON.stringify({ type: 'done', messageId: `msg_${Date.now()}` })}\n\n`);
+    write(`data: ${JSON.stringify({ type: 'done', messageId: messageId.toHexString() })}\n\n`);
   } catch (error) {
     clearTimeout(timeout);
     const aborted = ac.signal.aborted;
@@ -442,19 +446,27 @@ const LIST_MAX_LIMIT = 50;
  */
 export async function listConversations(
   userId: string,
-  opts: { limit?: number; before?: Date } = {},
+  opts: { limit?: number; before?: Date; beforeId?: string } = {},
 ): Promise<{ conversations: ConversationSummary[]; hasMore: boolean }> {
   const limit = Math.min(Math.max(opts.limit ?? LIST_DEFAULT_LIMIT, 1), LIST_MAX_LIMIT);
 
   const filter: Record<string, unknown> = { userId, isArchived: false };
-  if (opts.before) filter.lastMessageAt = { $lt: opts.before };
+  if (opts.before && opts.beforeId) {
+    // Conversations sharing a timestamp are ordered, and paged, by id.
+    filter.$or = [
+      { lastMessageAt: { $lt: opts.before } },
+      { lastMessageAt: opts.before, _id: { $lt: new Types.ObjectId(opts.beforeId) } },
+    ];
+  } else if (opts.before) {
+    filter.lastMessageAt = { $lt: opts.before };
+  }
 
   // Over-fetch by one to detect a further page without a second count query.
   const docs = await Conversation.find(filter)
     .select(
       'title titleIsCustom lastMessageAt createdAt avatarId personaId messageCount lastMessagePreview',
     )
-    .sort({ lastMessageAt: -1 })
+    .sort({ lastMessageAt: -1, _id: -1 })
     .limit(limit + 1)
     .lean();
 

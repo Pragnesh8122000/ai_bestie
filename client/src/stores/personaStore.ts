@@ -17,6 +17,9 @@ interface PersonaState {
   clearError: () => void;
 }
 
+// Bumped on sign-in and sign-out, so a late list can't restore another account's personas.
+let personaSessionId = 0;
+
 export const usePersonaStore = create<PersonaState>((set) => ({
   personas: [],
   activePersonaId: null,
@@ -34,9 +37,11 @@ export const usePersonaStore = create<PersonaState>((set) => ({
   },
 
   fetchPersonas: async () => {
+    const session = personaSessionId;
     try {
       set({ isLoading: true, error: null });
       const response = await personaApi.list();
+      if (session !== personaSessionId) return;
       const personas = response.data.data.personas;
       set((state) => ({
         personas,
@@ -44,6 +49,7 @@ export const usePersonaStore = create<PersonaState>((set) => ({
         activePersonaId: state.activePersonaId || personas[0]?.id || null,
       }));
     } catch (error: any) {
+      if (session !== personaSessionId) return;
       set({ error: error.response?.data?.message || 'Failed to fetch personas', isLoading: false });
     }
   },
@@ -95,3 +101,8 @@ export const usePersonaStore = create<PersonaState>((set) => ({
 
   clearError: () => set({ error: null }),
 }));
+
+export function resetPersonaSession(): void {
+  ++personaSessionId;
+  usePersonaStore.setState({ personas: [], activePersonaId: null, isLoading: false, error: null });
+}
