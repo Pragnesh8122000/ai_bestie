@@ -15,6 +15,13 @@ interface Props {
   onExit: () => void;
 }
 
+// First words arriving later than this after the persona went quiet cannot be
+// its own voice still working through the recognizer.
+const ECHO_TAIL_MS = 800;
+// A probe also covers the reply it listens over, so it gets a longer cap than
+// a plain turn: whoever answers a long reply still has a full turn left.
+const PROBE_MAX_MS = 60_000;
+
 export default function ImmersiveVoiceMode({ onExit }: Props) {
   const activeConversation = useChatStore((state) => state.activeConversation);
   const avatarState = useChatStore((state) => state.avatarState);
@@ -39,6 +46,9 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
   const sessionRef = useRef<VoiceTurnSession | null>(null);
   const endProbeRef = useRef<(() => void) | null>(null);
   const mountedRef = useRef(true);
+  // Whether any probe heard something during the current reply. One reply can
+  // outlast several probes, and a later, silent one says nothing about echo.
+  const heardInReplyRef = useRef(false);
   const backRef = useRef<HTMLButtonElement>(null);
 
   // One content-free `call_end` per real call, with its length.
@@ -160,6 +170,7 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
     const endProbe = endProbeRef.current;
     endProbeRef.current = null;
     endProbe?.();
+    heardInReplyRef.current = false;
   }, [avatarState]);
 
   useEffect(() => {
@@ -200,10 +211,25 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
           setIsListening(true);
         });
 
+        let heardAnything = false;
+        let personaDoneAt: number | null = null;
+        const hearProbe = (text: string) => {
+          if (
+            !heardAnything &&
+            personaDoneAt !== null &&
+            performance.now() - personaDoneAt > ECHO_TAIL_MS
+          ) {
+            bargeAccepted = true;
+          }
+          heardAnything = true;
+          heardInReplyRef.current = true;
+          if (!bargeAccepted) bargeIn.hear(text);
+        };
+
         const session = startVoiceTurn(
           setMicLevel,
-          undefined,
-          isBargeIn ? (text) => bargeIn.hear(text) : undefined,
+          isBargeIn ? PROBE_MAX_MS : undefined,
+          isBargeIn ? hearProbe : undefined,
           isBargeIn,
           (timing) => {
             voiceTiming = timing;
@@ -214,10 +240,13 @@ export default function ImmersiveVoiceMode({ onExit }: Props) {
           endProbeRef.current = () => {
             bargeIn.cancel();
             if (bargeAccepted || sessionRef.current !== session) return;
-            // The user started answering just as the persona finished: keep
-            // the probe listening instead of dropping their first words. It is
+            // The user is already answering, or may start any moment and the
+            // microphone is open: keep the probe listening. Closing it and
+            // opening a new one drops their first words. What it hears is
             // still unconfirmed, so its final transcript must pass the filter.
-            if (bargeIn.hasPendingSpeech()) {
+            // If any probe heard the persona's own voice, none is kept.
+            if (bargeIn.hasPendingSpeech() || (!heardInReplyRef.current && session.isListening?.())) {
+              personaDoneAt = performance.now();
               setIsListening(true);
               return;
             }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TokenPayload } from 'google-auth-library';
 import {
   authenticateGoogleCredential,
@@ -6,6 +6,7 @@ import {
   GoogleUserRepository,
   isGoogleAuthoritative,
 } from './googleAuthService';
+import { User } from '../models/User';
 
 function user(overrides: Record<string, unknown> = {}) {
   return {
@@ -43,6 +44,7 @@ describe('Google authentication', () => {
       link: vi.fn().mockResolvedValue(user({ authProviders: ['password', 'google'] })),
       create: vi.fn().mockImplementation(async (input) => user(input)),
       touch: vi.fn().mockImplementation(async () => user({ googleSubject: 'google-subject' })),
+      forgetSession: vi.fn(),
     };
   });
 
@@ -83,7 +85,7 @@ describe('Google authentication', () => {
   it.each([
     ['Gmail', payload()],
     ['Workspace', payload({ email: 'person@company.example', hd: 'company.example' })],
-  ])('links an authoritative %s address to the existing password account', async (_kind, token) => {
+  ])('links an authoritative %s address and drops the password sign-in', async (_kind, token) => {
     vi.mocked(verifier.verify).mockResolvedValue(token);
     vi.mocked(repository.findByEmail).mockResolvedValue(user({ email: token.email }));
 
@@ -94,8 +96,35 @@ describe('Google authentication', () => {
     expect(repository.link).toHaveBeenCalledWith(
       'user-1',
       'google-subject',
-      ['password', 'google'],
+      ['google'],
     );
+  });
+
+  it('forgets the cached session on the first link and returns the linked account', async () => {
+    const linked = user({ googleSubject: 'google-subject', authProviders: ['google'], tokenVersion: 1 });
+    vi.mocked(repository.findByEmail).mockResolvedValue(user({ tokenVersion: 0 }));
+    vi.mocked(repository.link).mockResolvedValue(linked);
+
+    const result = await authenticateGoogleCredential('credential', {
+      clientId: 'client-id', verifier, repository,
+    });
+
+    expect(repository.forgetSession).toHaveBeenCalledWith('user-1');
+    // The sign-in token is signed with this version, so it must be the new one.
+    expect(result.tokenVersion).toBe(1);
+  });
+
+  it('leaves sessions alone when the Google account is already linked', async () => {
+    vi.mocked(repository.findBySubject).mockResolvedValue(
+      user({ googleSubject: 'google-subject', authProviders: ['password', 'google'] }),
+    );
+
+    await authenticateGoogleCredential('credential', {
+      clientId: 'client-id', verifier, repository,
+    });
+
+    expect(repository.forgetSession).not.toHaveBeenCalled();
+    expect(repository.link).not.toHaveBeenCalled();
   });
 
   it('does not auto-link a third-party email collision', async () => {
@@ -147,6 +176,29 @@ describe('Google authentication', () => {
     });
 
     expect(result.googleSubject).toBe('google-subject');
+  });
+});
+
+describe('the stored account after linking', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('has its password removed and its sessions ended in one write', async () => {
+    const update = vi.spyOn(User, 'findOneAndUpdate').mockResolvedValue(user() as never);
+    vi.spyOn(User, 'findOne').mockImplementation(((query: Record<string, unknown>) =>
+      Promise.resolve(query.email ? user() : null)) as never);
+
+    await authenticateGoogleCredential('credential', {
+      clientId: 'client-id',
+      verifier: { verify: vi.fn().mockResolvedValue(payload()) },
+    });
+
+    expect(update.mock.calls[0][1]).toMatchObject({
+      $set: { googleSubject: 'google-subject', authProviders: ['google'] },
+      $unset: { password: 1 },
+      $inc: { tokenVersion: 1 },
+    });
   });
 });
 

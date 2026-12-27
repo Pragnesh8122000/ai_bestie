@@ -35,6 +35,13 @@ export const globalErrorHandler = (
   res: Response,
   _next: NextFunction,
 ): void => {
+  // A response already under way (audio or SSE) can only be closed.
+  if (res.headersSent || res.destroyed) {
+    console.error('Error after the response started:', err.name);
+    if (!res.writableEnded) res.end();
+    return;
+  }
+
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       success: false,

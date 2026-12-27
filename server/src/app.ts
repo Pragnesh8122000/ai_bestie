@@ -64,7 +64,8 @@ app.use((_req, res, next) => {
     code: 'SERVER_RESTARTING',
   });
 });
-app.use(express.json({ limit: '10kb' }));
+// Room for the longest allowed message (10,000 characters) in any script.
+app.use(express.json({ limit: '64kb' }));
 app.use(cookieParser());
 app.use(passport.initialize());
 

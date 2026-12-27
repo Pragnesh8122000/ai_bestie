@@ -36,6 +36,11 @@ export async function revokeSessions(userId: string): Promise<void> {
   cache.set(userId, { version: user ? (user.tokenVersion ?? 0) : null, at: Date.now() });
 }
 
+/** Drop the cached version after another write has already changed it. */
+export function forgetSession(userId: string): void {
+  cache.delete(userId);
+}
+
 export function clearSessionCacheForTests(): void {
   cache.clear();
 }

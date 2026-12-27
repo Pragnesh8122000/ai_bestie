@@ -556,35 +556,50 @@ async function consumeStream(
   const decoder = new TextDecoder();
   let fullText = '';
   let buffer = '';
+  // A reply is whole only if upstream said so (`[DONE]` or a finish_reason).
+  let completed = false;
+  let upstreamFailed = false;
+
+  const readFrame = (frame: string) => {
+    const line = frame.split('\n').find((l) => l.startsWith('data:'));
+    if (!line) return;
+    const data = line.slice(5).trim();
+    if (!data) return;
+    if (data === '[DONE]') {
+      completed = true;
+      return;
+    }
+
+    try {
+      const json = JSON.parse(data);
+      const finishReason = json.choices?.[0]?.finish_reason;
+      if (json.error || finishReason === 'error') upstreamFailed = true;
+      else if (finishReason) completed = true;
+      const token = json.choices?.[0]?.delta?.content;
+      if (typeof token === 'string' && token.length > 0) {
+        fullText += token;
+        onToken?.(token);
+      }
+    } catch {
+      // Skip unparseable keep-alive/comment frames
+    }
+  };
 
   try {
     while (true) {
       if (signal?.aborted) break;
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        // The last frame may arrive without its blank-line terminator.
+        readFrame(buffer + decoder.decode());
+        break;
+      }
 
       buffer += decoder.decode(value, { stream: true });
 
       const frames = buffer.split('\n\n');
       buffer = frames.pop() || '';
-
-      for (const frame of frames) {
-        const line = frame.split('\n').find((l) => l.startsWith('data:'));
-        if (!line) continue;
-        const data = line.slice(5).trim();
-        if (!data || data === '[DONE]') continue;
-
-        try {
-          const json = JSON.parse(data);
-          const token = json.choices?.[0]?.delta?.content;
-          if (typeof token === 'string' && token.length > 0) {
-            fullText += token;
-            onToken?.(token);
-          }
-        } catch {
-          // Skip unparseable keep-alive/comment frames
-        }
-      }
+      frames.forEach(readFrame);
     }
   } finally {
     // Release the upstream connection whether we finished, aborted, or errored.
@@ -597,6 +612,16 @@ async function consumeStream(
 
   // Don't emit a partial result for an aborted stream.
   if (!signal?.aborted) {
+    // Text that was already streamed but never finished must fail visibly, not
+    // be saved as the whole reply. With no text at all the caller treats it as
+    // an empty answer and moves on to the next model.
+    if (fullText && (upstreamFailed || !completed)) {
+      throw new LlmProviderError(
+        'LLM_UNAVAILABLE',
+        'The reply was cut off. Please try again.',
+        'upstream stream ended before completion',
+      );
+    }
     onEnd?.(fullText);
   }
   return fullText;

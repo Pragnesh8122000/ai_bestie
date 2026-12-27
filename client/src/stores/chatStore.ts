@@ -7,7 +7,7 @@ import { SpeechChunker } from '../utils/speechChunker';
 import { createVoiceTurnLatencyTrace, type VoiceTurnLatencyTrace } from '../utils/voiceLatency';
 import { finishActiveVoiceTrace, setActiveVoiceTrace } from '../utils/voiceTrace';
 import type { VoiceTurnTiming } from '../utils/voiceCapture';
-import { usePersonaStore } from './personaStore';
+import { usePersonaStore, resetPersonaSession } from './personaStore';
 
 type AvatarState = 'idle' | 'thinking' | 'speaking' | 'listening';
 
@@ -57,11 +57,16 @@ let streamId = 0;
 // Monotonic id for conversation loads, so a slow GET for conversation A can't
 // overwrite a faster GET for B when the user switches rapidly.
 let loadId = 0;
+// Bumped on sign-in and sign-out, so a response for the previous account is dropped.
+let sessionId = 0;
 let currentVoiceTrace: VoiceTurnLatencyTrace | null = null;
 // Conversations whose greeting was already requested this page load.
 const greetingRequested = new Set<string>();
 
 const WATCHDOG_MS = 60_000; // abort if no chunk arrives for 60s
+// The text is complete but its audio has not started: how long to hold the
+// floor before listening again anyway (the voice service may be stuck).
+const FIRST_AUDIO_MAX_MS = 8_000;
 
 function clearWatchdog(): void {
   if (watchdog) {
@@ -178,6 +183,8 @@ async function streamReply(
       // Connection stalled — abort and surface a friendly error.
       if (myStreamId !== streamId) return;
       controller.abort();
+      // The turn is handed back, so nothing may still play into the microphone.
+      stopSpeaking();
       set({
         error: 'Connection stalled. Please try again.',
         avatarState: 'idle',
@@ -187,6 +194,9 @@ async function streamReply(
     }, WATCHDOG_MS);
   };
   resetWatchdog();
+
+  // A reply is over only when the server says so (`done` or `error`).
+  let completed = false;
 
   try {
     const response = isGreeting
@@ -201,6 +211,8 @@ async function streamReply(
     stageTrace?.mark('chat.headers');
 
     if (!response.ok) {
+      // This stream uses fetch, so the axios 401 handler never sees it.
+      if (response.status === 401) window.dispatchEvent(new CustomEvent('auth:unauthorized'));
       let message = `Message request failed (${response.status})`;
       try {
         const body = await response.json();
@@ -236,6 +248,8 @@ async function streamReply(
 
       for (const line of lines) {
         if (myStreamId !== streamId) return;
+        // Anything after the terminal event (a repeated `done`) is ignored.
+        if (completed) break;
         if (!line.startsWith('data: ')) continue;
         const data = line.slice(6).trim();
         if (!data || data.startsWith(':')) continue;
@@ -246,10 +260,11 @@ async function streamReply(
 
           switch (event.type) {
             case 'state':
-              // When TTS is on, the orb's speaking state is driven by actual
-              // audio start/stop (see setTtsStateListener below), not the
-              // server's advisory state event.
-              if (event.state === 'speaking' && shouldSpeak()) break;
+              // When TTS is on, the orb's speaking and idle states are driven
+              // by actual audio start/stop (see setTtsStateListener below).
+              // The server's "idle" only means the text is complete, which is
+              // often before, or in the middle of, its audio.
+              if (event.state !== 'thinking' && shouldSpeak()) break;
               set({ avatarState: event.state });
               break;
 
@@ -268,6 +283,7 @@ async function streamReply(
               break;
 
             case 'done': {
+              completed = true;
               stageTrace?.mark('chat.done');
               // Flush any remaining buffered text, including a trailing
               // fragment with no sentence end.
@@ -310,11 +326,21 @@ async function streamReply(
                 streamingContent: '',
               }));
 
-              // If TTS is off (or no audio ever started), go idle now. When TTS
-              // is playing, the audio state listener resets to idle on drain.
-              const st = getState();
-              if (!shouldSpeak() || st.avatarState === 'thinking') {
+              // Nothing queued or playing: go idle now. Otherwise the audio state
+              // listener does it on drain. Going idle any earlier makes voice mode
+              // open the microphone as if the persona had finished, so talking
+              // over it no longer stops it and its own voice counts as the user's.
+              if (!shouldSpeak() || !isSpeechActive()) {
                 set({ avatarState: 'idle' });
+              } else if (getState().avatarState === 'thinking') {
+                setTimeout(() => {
+                  const { avatarState, isStreaming } = getState();
+                  if (myStreamId === streamId && !isStreaming && avatarState === 'thinking') {
+                    // Audio arriving later would play into the open microphone.
+                    stopSpeaking();
+                    set({ avatarState: 'idle' });
+                  }
+                }, FIRST_AUDIO_MAX_MS);
               }
               // Nothing left to say (or no audio ever started): the turn is over.
               if (stageTrace && !isSpeechActive()) finishActiveVoiceTrace('ok');
@@ -322,9 +348,11 @@ async function streamReply(
             }
 
             case 'error':
+              completed = true;
               if (stageTrace) finishActiveVoiceTrace('error');
               voiceTrace?.cancel();
               if (currentVoiceTrace === voiceTrace) currentVoiceTrace = null;
+              stopSpeaking();
               set({
                 // A failed greeting stays quiet: the user can just talk first.
                 error: isGreeting ? null : event.message || 'Stream error',
@@ -339,9 +367,13 @@ async function streamReply(
         }
       }
     }
+    if (!completed && myStreamId === streamId && !controller.signal.aborted) {
+      throw new Error('Reply interrupted. Please try again.');
+    }
   } catch (error: any) {
     // Stale stream — a newer stream superseded this one; don't touch state.
-    if (myStreamId !== streamId) return;
+    // A connection dropping after the reply finished is not a failed reply.
+    if (myStreamId !== streamId || completed) return;
     voiceTrace?.cancel();
     if (currentVoiceTrace === voiceTrace) currentVoiceTrace = null;
     if (stageTrace) finishActiveVoiceTrace(error?.name === 'AbortError' ? 'aborted' : 'error');
@@ -376,6 +408,7 @@ async function streamReply(
         set({ avatarState: 'idle', isStreaming: false, streamingContent: '' });
       }
     } else {
+      stopSpeaking();
       set({
         error: isGreeting ? null : errorMessage(error, 'Failed to send message'),
         avatarState: 'idle',
@@ -406,6 +439,7 @@ export const useChatStore = create<ChatState>((set, getState) => ({
   ttsEnabled: false,
 
   fetchConversations: async ({ append = false } = {}) => {
+    const mySession = sessionId;
     const { conversations, isLoadingList } = getState();
     if (isLoadingList) return; // guard double-fire (StrictMode, rapid clicks)
 
@@ -415,7 +449,10 @@ export const useChatStore = create<ChatState>((set, getState) => ({
 
     set({ isLoadingList: true });
     try {
-      const response = await conversationApi.list(before ? { before } : undefined);
+      const response = await conversationApi.list(
+        before ? { before, beforeId: conversations[conversations.length - 1].id } : undefined,
+      );
+      if (mySession !== sessionId) return;
       const { conversations: page, hasMore } = response.data.data;
 
       set((state) => {
@@ -427,6 +464,7 @@ export const useChatStore = create<ChatState>((set, getState) => ({
         return { conversations: merged, hasMoreConversations: hasMore, isLoadingList: false };
       });
     } catch (error: any) {
+      if (mySession !== sessionId) return;
       set({ error: errorMessage(error, 'Failed to load conversations'), isLoadingList: false });
     }
   },
@@ -512,15 +550,18 @@ export const useChatStore = create<ChatState>((set, getState) => ({
   },
 
   createConversation: async (personaId: string, avatarId: string, title?: string) => {
+    const mySession = sessionId;
     try {
       const response = await conversationApi.create({ personaId, avatarId, title });
       const conversation = response.data.data.conversation;
+      if (mySession !== sessionId) return conversation.id;
       set((state) => ({
         conversations: [conversation, ...state.conversations],
       }));
       return conversation.id;
     } catch (error: any) {
-      set({ error: errorMessage(error, 'Failed to create conversation') });
+      if (mySession === sessionId)
+        set({ error: errorMessage(error, 'Failed to create conversation') });
       throw error;
     }
   },
@@ -562,6 +603,7 @@ export const useChatStore = create<ChatState>((set, getState) => ({
    * No GET round-trip — a freshly created conversation is known to be empty.
    */
   startNewConversation: async () => {
+    const mySession = sessionId;
     let persona =
       usePersonaStore
         .getState()
@@ -571,6 +613,7 @@ export const useChatStore = create<ChatState>((set, getState) => ({
     // Cold load (hard refresh straight onto a "new chat" click) — seed a persona.
     if (!persona) {
       await getState().openDefaultConversation();
+      if (mySession !== sessionId) return null;
       persona = usePersonaStore.getState().personas[0];
       if (!persona) {
         set({ error: 'Could not start a new chat. Please reload.' });
@@ -579,6 +622,7 @@ export const useChatStore = create<ChatState>((set, getState) => ({
     }
 
     getState().abortStream();
+    const myLoadId = loadId;
 
     try {
       const response = await conversationApi.create({
@@ -586,6 +630,13 @@ export const useChatStore = create<ChatState>((set, getState) => ({
         avatarId: persona.avatarId,
       });
       const conversation = response.data.data.conversation;
+      if (mySession !== sessionId) return null;
+      // The user opened something else while this was being created: list the
+      // new chat, but don't pull them into it.
+      if (myLoadId !== loadId) {
+        set((state) => ({ conversations: sortByRecency([conversation, ...state.conversations]) }));
+        return conversation.id;
+      }
       const active: ActiveConversation = { ...conversation, messages: conversation.messages ?? [] };
 
       ++loadId; // invalidate any conversation GET still in flight
@@ -603,17 +654,20 @@ export const useChatStore = create<ChatState>((set, getState) => ({
 
       return conversation.id;
     } catch (error: any) {
-      set({ error: errorMessage(error, 'Failed to start a new chat') });
+      if (mySession === sessionId)
+        set({ error: errorMessage(error, 'Failed to start a new chat') });
       return null;
     }
   },
 
   /** Optimistic rename — reverts the title if the server rejects it. */
   renameConversation: async (id: string, title: string) => {
+    const mySession = sessionId;
     const trimmed = title.trim();
     if (!trimmed) return;
 
-    const previous = getState().conversations.find((c) => c.id === id)?.title;
+    const before = getState().conversations.find((c) => c.id === id);
+    const previous = before?.title;
     if (previous === trimmed) return;
 
     const apply = (value: string, isCustom: boolean) =>
@@ -632,12 +686,20 @@ export const useChatStore = create<ChatState>((set, getState) => ({
     try {
       await conversationApi.rename(id, trimmed);
     } catch (error: any) {
-      if (previous !== undefined) apply(previous, false);
+      if (mySession !== sessionId) return;
+      // A later rename owns the title now; don't roll that one back.
+      if (
+        previous !== undefined &&
+        getState().conversations.find((c) => c.id === id)?.title === trimmed
+      ) {
+        apply(previous, Boolean(before?.titleIsCustom));
+      }
       set({ error: errorMessage(error, 'Failed to rename conversation') });
     }
   },
 
   deleteConversation: async (id: string) => {
+    const mySession = sessionId;
     const { activeConversationId } = getState();
     const wasActive = activeConversationId === id;
 
@@ -646,6 +708,7 @@ export const useChatStore = create<ChatState>((set, getState) => ({
     try {
       await conversationApi.delete(id);
     } catch (error: any) {
+      if (mySession !== sessionId) return;
       // 404 means it's already gone — the desired end state either way.
       if (error?.response?.status !== 404) {
         set({ error: errorMessage(error, 'Failed to delete conversation') });
@@ -653,10 +716,12 @@ export const useChatStore = create<ChatState>((set, getState) => ({
       }
     }
 
+    if (mySession !== sessionId) return;
     const remaining = getState().conversations.filter((c) => c.id !== id);
     set({ conversations: remaining });
 
-    if (!wasActive) return;
+    // Only move on if the user is still on the deleted chat.
+    if (!wasActive || getState().activeConversationId !== id) return;
 
     // Move to the next most recent conversation, or seed a fresh one.
     const next = remaining[0];
@@ -721,6 +786,26 @@ export const useChatStore = create<ChatState>((set, getState) => ({
 }));
 
 export { DEFAULT_TITLE };
+
+/** Drop everything owned by the signed-in user, including work still in flight. */
+export function resetChatSession(): void {
+  ++sessionId;
+  ++loadId;
+  useChatStore.getState().abortStream();
+  greetingRequested.clear();
+  useChatStore.setState({
+    conversations: [],
+    activeConversation: null,
+    activeConversationId: null,
+    isLoadingList: false,
+    isLoadingConversation: false,
+    hasMoreConversations: false,
+    isSidebarOpen: false,
+    error: null,
+    ttsEnabled: false,
+  });
+  resetPersonaSession();
+}
 
 // Drive the orb's speaking state from actual audio start/stop when TTS is on.
 // Fires true when the first utterance begins, false when the queue drains.

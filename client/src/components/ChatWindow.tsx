@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useChatStore } from '../stores/chatStore';
 import { usePersonaStore } from '../stores/personaStore';
@@ -29,6 +29,8 @@ export default function ChatWindow() {
     streamingContent,
     sendMessage,
     isLoadingConversation,
+    error,
+    openDefaultConversation,
   } = useChatStore();
   const { personas, archetypes, fetchArchetypes } = usePersonaStore();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -43,15 +45,33 @@ export default function ChatWindow() {
   }, [fetchArchetypes]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [activeConversation?.messages, streamingContent]);
+    // Smooth scrolling restarted on every token never catches up.
+    messagesEndRef.current?.scrollIntoView({ behavior: isStreaming ? 'auto' : 'smooth' });
+  }, [activeConversation?.messages, streamingContent, isStreaming]);
+
+  // The error toast dismisses itself, so remember that loading failed: without
+  // a retry the page would sit on "connecting" until reloaded.
+  const [loadFailed, setLoadFailed] = useState(false);
+  useEffect(() => {
+    if (activeConversation) setLoadFailed(false);
+    else if (error) setLoadFailed(true);
+  }, [activeConversation, error]);
 
   if (!activeConversation) {
     return (
-      <div className="flex flex-1 items-center justify-center px-6">
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6">
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-linen-dim">
           {isLoadingConversation ? '· loading ·' : '· connecting ·'}
         </p>
+        {!isLoadingConversation && loadFailed && (
+          <button
+            type="button"
+            onClick={() => void openDefaultConversation()}
+            className="rounded-full border border-ember px-4 py-2 text-sm text-ember"
+          >
+            Retry connection
+          </button>
+        )}
       </div>
     );
   }

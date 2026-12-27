@@ -76,6 +76,34 @@ describe('LLM provider recovery', () => {
     ]);
   });
 
+  it('fails a reply that upstream cut off instead of returning it as whole', async () => {
+    const cut = new Response(
+      `data: ${JSON.stringify({ choices: [{ delta: { content: 'Half a' } }] })}\n\n`,
+      { status: 200 },
+    );
+    const fetchMock = vi.fn().mockResolvedValueOnce(cut);
+    vi.stubGlobal('fetch', fetchMock);
+    const onEnd = vi.fn();
+
+    await expect(
+      streamChat({ systemPrompt: 'system', messages: [{ role: 'user', content: 'hi' }], onEnd }),
+    ).rejects.toThrow('The reply was cut off');
+    expect(onEnd).not.toHaveBeenCalled();
+    // Text already went out, so no second model is spliced onto it.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts a finish_reason on a last frame with no blank line after it', async () => {
+    const body = `data: ${JSON.stringify({
+      choices: [{ delta: { content: 'done' }, finish_reason: 'stop' }],
+    })}`;
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(body, { status: 200 })));
+
+    await expect(
+      streamChat({ systemPrompt: 'system', messages: [{ role: 'user', content: 'hi' }] }),
+    ).resolves.toBe('done');
+  });
+
   it('continues to OpenRouter after a provider-wide Gemini auth failure', async () => {
     configMock.llm.geminiModel = 'gemini-auth-a';
     configMock.llm.geminiFallbackModels = ['gemini-never-called-a'];

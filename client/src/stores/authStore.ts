@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { authApi, AuthUser, RegisterInput, LoginInput } from '../api/auth';
 import { trackEvent } from '../utils/productEvents';
+import { resetChatSession } from './chatStore';
 
 interface AuthState {
   user: AuthUser | null;
@@ -23,6 +24,9 @@ interface AuthState {
   exitGuest: () => void;
 }
 
+// Bumped whenever auth is decided elsewhere, so a slow `getMe` can't overturn it.
+let authRequestId = 0;
+
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   isAuthenticated: false,
@@ -31,9 +35,11 @@ export const useAuthStore = create<AuthState>((set) => ({
   isGuest: false,
 
   initialize: async () => {
+    const requestId = ++authRequestId;
     try {
       set({ isLoading: true });
       const response = await authApi.getMe();
+      if (requestId !== authRequestId) return;
       trackEvent('session_start');
       set({
         user: response.data.data.user,
@@ -41,6 +47,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         isLoading: false,
       });
     } catch {
+      if (requestId !== authRequestId) return;
       set({ user: null, isAuthenticated: false, isLoading: false });
     }
   },
@@ -50,6 +57,8 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ isLoading: true, error: null });
       const response = await authApi.register(data);
       trackEvent('session_start');
+      ++authRequestId;
+      resetChatSession();
       set({
         user: response.data.data.user,
         isAuthenticated: true,
@@ -68,6 +77,8 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ isLoading: true, error: null });
       const response = await authApi.login(data);
       trackEvent('session_start');
+      ++authRequestId;
+      resetChatSession();
       set({
         user: response.data.data.user,
         isAuthenticated: true,
@@ -86,6 +97,8 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ isLoading: true, error: null });
       const response = await authApi.googleLogin({ credential });
       trackEvent('session_start');
+      ++authRequestId;
+      resetChatSession();
       set({
         user: response.data.data.user,
         isAuthenticated: true,
@@ -103,6 +116,8 @@ export const useAuthStore = create<AuthState>((set) => ({
     try {
       await authApi.logout();
     } finally {
+      ++authRequestId;
+      resetChatSession();
       set({ user: null, isAuthenticated: false, isGuest: false, isLoading: false });
     }
   },
@@ -116,6 +131,8 @@ export const useAuthStore = create<AuthState>((set) => ({
 // Listen for 401 events from the axios interceptor
 if (typeof window !== 'undefined') {
   window.addEventListener('auth:unauthorized', () => {
+    ++authRequestId;
+    resetChatSession();
     useAuthStore.setState({
       user: null,
       isAuthenticated: false,

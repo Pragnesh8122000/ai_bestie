@@ -31,6 +31,8 @@ interface ListParams {
   limit?: number;
   /** ISO timestamp cursor — returns conversations older than this. */
   before?: string;
+  /** Id of the last row held: breaks ties between equal timestamps. */
+  beforeId?: string;
 }
 
 interface ConversationDetailResponse {

@@ -251,8 +251,8 @@ Navigate to **http://localhost:5173**
 - JWT stored in **HTTP-only cookie** (7-day expiry)
 - Google Identity Services returns an ID token to the SPA; the backend verifies its signature,
   issuer, expiry, and `GOOGLE_CLIENT_ID` audience before resolving the stable Google `sub`.
-- Password, Google-only, and honestly linked dual-provider accounts all receive the same cookie and
-  canonical public user shape. Google sign-in stays visibly disabled if either deployment surface is
+- Password and Google accounts receive the same cookie and canonical public user shape. The first
+  Google sign-in on a password account removes the password and ends its earlier sessions. Google sign-in stays visibly disabled if either deployment surface is
   unconfigured; password registration/login remains available.
 - `SameSite=Lax` in dev, `Strict` in production
 - Rate-limited: 5 auth attempts per 10 minutes, 10 non-generation API requests per 10 seconds, and
