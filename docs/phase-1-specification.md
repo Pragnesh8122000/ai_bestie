@@ -145,6 +145,11 @@ interface AvatarProps {
 
 #### Streaming Architecture
 
+> **Removed:** semantic memory (step 3) and background extraction (step 6) were removed.
+> By default the app uses only the last 20 messages of the current conversation; see
+> [memory-system.md](./memory-system.md). (The optional `memory` feature flag, off by
+> default, is a separate, simpler design.) The text below is kept as history.
+
 ```
 Browser                          Server
   │                                │
@@ -178,6 +183,11 @@ Browser                          Server
 #### Cross-Session Memory (Critical for Companion Apps)
 
 Research on Character.AI, Replika, and Pi shows that **persistent memory is the #1 differentiator** between a chatbot and a companion. Without it, users feel like strangers every session.
+
+> **Removed:** the three-layer memory design was removed.
+> By default the app uses only the last 20 messages of the current conversation; see
+> [memory-system.md](./memory-system.md). (The optional `memory` feature flag, off by
+> default, is a separate, simpler design.) The text below is kept as history.
 
 **Decision: Three-layer memory architecture**
 
@@ -308,6 +318,11 @@ This adds ~50-100 tokens per turn but significantly reduces persona drift. The c
 ## 5. Pillar 4: Learning & Problem-Solving Mechanism
 
 ### Decision: RAG from Day One with Three-Layer Memory
+
+> **Removed:** RAG and the three-layer memory were removed.
+> By default the app uses only the last 20 messages of the current conversation; see
+> [memory-system.md](./memory-system.md). (The optional `memory` feature flag, off by
+> default, is a separate, simpler design.) The text below is kept as history.
 
 Based on [MongoDB's official RAG architecture](https://www.mongodb.com/docs/atlas/atlas-vector-search/rag/), the [mongodb-rag NPM package](https://github.com/mongodb-developer/mongodb-rag), and [MongoDB's agent memory schema design](https://dev.to/mongodb_guests/designing-the-agent-memory-schema-document-shapes-for-short-term-episodic-and-semantic-memory-in-4bl), RAG is not a "Phase 2 feature" — it's the core differentiator from day one.
 
