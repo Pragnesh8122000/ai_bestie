@@ -60,13 +60,17 @@ Atlas Vector Search (needs M10+), or Redis/BullMQ workers.
 
 ### Environment Variables (Production)
 
+Replace `https://YOUR-APP.vercel.app` everywhere in this guide with the exact address from your own
+Vercel project: the server (`CLIENT_URL`) and Google sign-in trust whichever site
+that value names.
+
 ```env
 # Server
 NODE_ENV=production
 PORT=3001
 MONGODB_URI=mongodb+srv://user:pass@cluster.mongodb.net/ai-bestie
 JWT_SECRET=<generate-64-char-random-string>
-CLIENT_URL=https://ai-bestie.vercel.app
+CLIENT_URL=https://YOUR-APP.vercel.app
 GOOGLE_CLIENT_ID=1234567890-example.apps.googleusercontent.com
 
 # LLM APIs (free tiers)
@@ -136,7 +140,7 @@ authorization-code redirect and not a Google client secret.
 4. Add these **Authorized JavaScript origins** (scheme, host, and development
    port must match exactly):
    - local: `http://localhost:5173`
-   - current production frontend: `https://ai-bestie.vercel.app`
+   - current production frontend: `https://YOUR-APP.vercel.app`
    - add the actual custom production origin too if it differs
 5. Do not add an authorized redirect URI for this popup callback flow.
 6. Copy the resulting `*.apps.googleusercontent.com` value into both:
@@ -187,7 +191,7 @@ services:
       - key: FISH_VOICE_ID
         sync: false
       - key: CLIENT_URL
-        value: https://ai-bestie.vercel.app
+        value: https://YOUR-APP.vercel.app
       - key: GOOGLE_CLIENT_ID
         sync: false
 
@@ -377,7 +381,7 @@ app.use(
 ```typescript
 app.use(
   cors({
-    origin: process.env.CLIENT_URL, // https://ai-bestie.vercel.app
+    origin: process.env.CLIENT_URL, // https://YOUR-APP.vercel.app
     credentials: true, // Required for cookies
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Content-Type'],
